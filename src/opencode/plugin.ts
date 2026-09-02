@@ -1,5 +1,8 @@
 import type { Plugin, PluginInput } from "@opencode-ai/plugin";
 
+import { parsePluginOptions } from "../config/options.js";
+import { getPresetPaths } from "../config/preset.js";
+
 const SERVICE_NAME = "folder-oriented-agents";
 
 async function logOpenCode(
@@ -8,16 +11,41 @@ async function logOpenCode(
   message: string,
   extra?: Record<string, unknown>,
 ): Promise<void> {
-  await client.app.log({
-    body: {
-      service: SERVICE_NAME,
-      level,
-      message,
-      ...(extra === undefined ? {} : { extra }),
-    },
-  });
+  try {
+    await client.app.log({
+      body: {
+        service: SERVICE_NAME,
+        level,
+        message,
+        ...(extra === undefined ? {} : { extra }),
+      },
+    });
+  } catch {
+    // Logging is best-effort. A log transport failure must not activate or crash FOA.
+  }
 }
 
-const FolderOrientedAgentsPlugin: Plugin = async () => ({});
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+const FolderOrientedAgentsPlugin: Plugin = async (input, rawOptions) => {
+  try {
+    const options = parsePluginOptions(rawOptions);
+    const paths = await getPresetPaths(input.client, options.preset);
+
+    await logOpenCode(input.client, "debug", "Phase B preflight completed", {
+      preset: options.preset,
+      presetRoot: paths.presetRoot,
+      parallelConfigured: options.parallel !== undefined,
+    });
+  } catch (error) {
+    await logOpenCode(input.client, "error", "FOA startup preflight failed; plugin remains inactive", {
+      error: errorMessage(error),
+    });
+  }
+
+  return {};
+};
 
 export default FolderOrientedAgentsPlugin;
