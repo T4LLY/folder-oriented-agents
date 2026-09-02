@@ -27,6 +27,6 @@
 - [x] 4.2 Keep the returned hook object empty and log hierarchy failure as inactive startup preflight.
 - [x] 4.3 Add settings tests for accepted fields, forbidden fields, permission shapes, color, and scalar validation.
 - [x] 4.4 Add hierarchy tests for root/nested loading, IDs, duplicates, required files, symlinks, max depth, and Phase D deferral.
-- [ ] 4.5 Verify TypeScript typechecking and Node tests against `@opencode-ai/plugin@1.18.25`.
+- [x] 4.5 Verify TypeScript typechecking and Node tests against `@opencode-ai/plugin@1.18.25`.
 - [ ] 4.6 Verify `openspec validate phase-c-hierarchy-source-loader --strict`.
 - [x] 4.7 Verify the Phase C patch applies cleanly on top of the committed Phase B state.

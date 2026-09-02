@@ -4,6 +4,7 @@ import { basename, join, resolve } from "node:path";
 
 import { parseAgentSettings } from "../config/settings.js";
 import { FolderOrientedAgentsError } from "../errors.js";
+import { reconcileHierarchyOrder } from "./order.js";
 import type { AgentSource, Hierarchy } from "./types.js";
 
 const ROOT_AGENT_ID = "orchestrator";
@@ -168,10 +169,12 @@ export async function loadHierarchy(orchestratorRoot: string): Promise<Hierarchy
   const root = agents.get(ROOT_AGENT_ID);
   if (root === undefined) fail("Hierarchy root was not produced");
 
-  return Object.freeze({
+  const hierarchy = Object.freeze({
     root,
     agents: agents as ReadonlyMap<string, AgentSource>,
     ordered: Object.freeze([...ordered]),
     maxDepth,
   });
+
+  return reconcileHierarchyOrder(hierarchy);
 }

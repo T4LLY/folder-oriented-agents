@@ -88,13 +88,12 @@ test("recursively loads every direct child directory and computes global depth",
   });
 });
 
-test("does not read or validate order.json before Phase D", async () => {
+test("rejects invalid order.json after hierarchy source validation", async () => {
   await withFixture(async ({ paths }) => {
     await addChild(paths.orchestratorRoot, "explorer");
     await writeFile(join(paths.orchestratorRoot, "order.json"), "{not valid json", "utf8");
 
-    const hierarchy = await loadHierarchy(paths.orchestratorRoot);
-    assert.deepEqual(hierarchy.root.childIds, ["explorer"]);
+    await assert.rejects(() => loadHierarchy(paths.orchestratorRoot), /Invalid JSON in order\.json/);
   });
 });
 

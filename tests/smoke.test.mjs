@@ -53,7 +53,7 @@ async function createPresetConfig() {
   return { base, config };
 }
 
-test("exports a loadable OpenCode plugin with no runtime hooks in Phase C", async () => {
+test("exports a loadable OpenCode plugin with no runtime hooks in Phase D", async () => {
   const fixture = await createPresetConfig();
   try {
     const fake = createClient({ config: fixture.config });
