@@ -53,7 +53,7 @@ async function createPresetConfig() {
   return { base, config };
 }
 
-test("exports a loadable OpenCode plugin with no runtime hooks in Phase D", async () => {
+test("exports a loadable OpenCode plugin with no runtime hooks in Phase E", async () => {
   const fixture = await createPresetConfig();
   try {
     const fake = createClient({ config: fixture.config });
@@ -62,7 +62,7 @@ test("exports a loadable OpenCode plugin with no runtime hooks in Phase D", asyn
     assert.deepEqual(await plugin({ client: fake.client }), {});
     assert.equal(fake.pathCalls, 1);
     assert.equal(fake.logs.at(-1)?.body.level, "debug");
-    assert.match(fake.logs.at(-1)?.body.message ?? "", /Phase C/);
+    assert.match(fake.logs.at(-1)?.body.message ?? "", /Phase E/);
   } finally {
     await rm(fixture.base, { recursive: true, force: true });
   }

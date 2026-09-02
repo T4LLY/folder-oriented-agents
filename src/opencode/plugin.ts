@@ -2,6 +2,7 @@ import type { Plugin, PluginInput } from "@opencode-ai/plugin";
 
 import { parsePluginOptions } from "../config/options.js";
 import { getPresetPaths } from "../config/preset.js";
+import { compileHierarchyPrompts } from "../hierarchy/compiler.js";
 import { loadHierarchy } from "../hierarchy/loader.js";
 
 const SERVICE_NAME = "folder-oriented-agents";
@@ -35,13 +36,14 @@ const FolderOrientedAgentsPlugin: Plugin = async (input, rawOptions) => {
     const options = parsePluginOptions(rawOptions);
     const paths = await getPresetPaths(input.client, options.preset);
     const hierarchy = await loadHierarchy(paths.orchestratorRoot);
+    const compiledHierarchy = compileHierarchyPrompts(hierarchy);
 
-    await logOpenCode(input.client, "debug", "Phase C hierarchy preflight completed", {
+    await logOpenCode(input.client, "debug", "Phase E static prompt preflight completed", {
       preset: options.preset,
       presetRoot: paths.presetRoot,
       parallelConfigured: options.parallel !== undefined,
-      agentCount: hierarchy.agents.size,
-      maxDepth: hierarchy.maxDepth,
+      agentCount: compiledHierarchy.agents.size,
+      maxDepth: compiledHierarchy.maxDepth,
     });
   } catch (error) {
     await logOpenCode(input.client, "error", "FOA startup preflight failed; plugin remains inactive", {
