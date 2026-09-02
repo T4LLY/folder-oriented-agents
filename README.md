@@ -6,18 +6,18 @@ The canonical reimplementation contract is `docs/folder-oriented-agents-reimplem
 
 ## Current implementation phase
 
-Phase H — inference parallel policy.
+Phase I — cutover deletion gate.
 
-The package validates and loads the selected filesystem hierarchy, reconciles persistent child ordering, compiles byte-stable static prompts, atomically installs FOA Agent entries through the public OpenCode `config` hook, and optionally limits concurrent provider/model inference when `parallel` is configured. The limiter is a small keyed FIFO gate acquired from `chat.params` and released before tool execution, with Session-event cleanup fallbacks. OpenCode still owns Task/Session lifecycle, tool execution, runtime permission evaluation, cancellation, errors, history, and recovery.
+The Version 3 implementation now contains only the static hierarchy/config compiler, OpenCode integration, and the optional inference-only limiter. The former custom delegation, Task state, hierarchy scheduler, persistence, Host adapter, diagnostics, runtime database, prompt composer, legacy config loader, and `p-queue` architecture are absent and guarded by `npm run audit:cutover`.
 
-The project intentionally has no custom delegation tool, custom Task model, hierarchy scheduler, persistence layer, Host adapter, runtime database, runtime hierarchy state, XDG/home config-path resolver, or legacy FOA runtime config loader.
+OpenCode remains the source of truth for Task/Session lifecycle, permission evaluation, child Sessions, cancellation, errors, history, recovery, and model/provider execution semantics.
 
 ## Checks
 
 npm install
 npm run check
 
-openspec validate phase-h-inference-parallel-policy --strict
+openspec validate phase-i-cutover-deletion --strict
 
 ## OpenCode 1.18.25 contract verification
 

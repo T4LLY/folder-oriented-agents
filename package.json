@@ -8,8 +8,9 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && node --test tests/*.test.mjs",
-    "check": "npm run typecheck && npm test",
-    "contract:opencode": "node scripts/verify-opencode-1.18.25-contract.mjs"
+    "check": "npm run typecheck && npm test && npm run audit:cutover",
+    "contract:opencode": "node scripts/verify-opencode-1.18.25-contract.mjs",
+    "audit:cutover": "node scripts/audit-cutover.mjs"
   },
   "dependencies": {
     "@opencode-ai/plugin": "1.18.25"

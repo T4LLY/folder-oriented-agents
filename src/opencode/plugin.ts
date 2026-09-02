@@ -54,7 +54,7 @@ const FolderOrientedAgentsPlugin: Plugin = async (input, rawOptions) => {
               }),
           });
 
-    await logOpenCode(input.client, "debug", "Phase H resource preflight ready", {
+    await logOpenCode(input.client, "debug", "FOA startup preflight ready", {
       preset: options.preset,
       presetRoot: paths.presetRoot,
       parallelConfigured: options.parallel !== undefined,

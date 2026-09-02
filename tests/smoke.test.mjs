@@ -64,7 +64,7 @@ test("returns only the config hook when Phase H parallel policy is omitted", asy
     assert.equal(typeof hooks.config, "function");
     assert.equal(fake.pathCalls, 1);
     assert.equal(fake.logs.at(-1)?.body.level, "debug");
-    assert.match(fake.logs.at(-1)?.body.message ?? "", /Phase H/);
+    assert.match(fake.logs.at(-1)?.body.message ?? "", /startup preflight ready/);
 
     const config = {};
     await hooks.config(config);
