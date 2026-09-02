@@ -53,16 +53,46 @@ async function createPresetConfig() {
   return { base, config };
 }
 
-test("exports a loadable OpenCode plugin with no runtime hooks in Phase E", async () => {
+test("returns only the Phase F config hook after successful startup preflight", async () => {
   const fixture = await createPresetConfig();
   try {
     const fake = createClient({ config: fixture.config });
 
     assert.equal(typeof plugin, "function");
-    assert.deepEqual(await plugin({ client: fake.client }), {});
+    const hooks = await plugin({ client: fake.client });
+    assert.deepEqual(Object.keys(hooks), ["config"]);
+    assert.equal(typeof hooks.config, "function");
     assert.equal(fake.pathCalls, 1);
     assert.equal(fake.logs.at(-1)?.body.level, "debug");
-    assert.match(fake.logs.at(-1)?.body.message ?? "", /Phase E/);
+    assert.match(fake.logs.at(-1)?.body.message ?? "", /Phase F/);
+
+    const config = {};
+    await hooks.config(config);
+    assert.equal(config.agent.orchestrator.mode, "primary");
+    assert.equal(config.agent.orchestrator.prompt, "root prompt");
+    assert.deepEqual(config.agent.orchestrator.permission.task, { "*": "deny" });
+    assert.equal(config.subagent_depth, 1);
+    assert.equal(fake.logs.at(-1)?.body.level, "info");
+    assert.match(fake.logs.at(-1)?.body.message ?? "", /activation completed/);
+  } finally {
+    await rm(fixture.base, { recursive: true, force: true });
+  }
+});
+
+test("config collision leaves host config unchanged and logs inactive", async () => {
+  const fixture = await createPresetConfig();
+  try {
+    const fake = createClient({ config: fixture.config });
+    const hooks = await plugin({ client: fake.client });
+    const existingAgent = { orchestrator: { prompt: "user-owned" } };
+    const config = { agent: existingAgent, subagent_depth: 9 };
+
+    await hooks.config(config);
+
+    assert.equal(config.agent, existingAgent);
+    assert.equal(config.subagent_depth, 9);
+    assert.equal(fake.logs.at(-1)?.body.level, "error");
+    assert.match(fake.logs.at(-1)?.body.message ?? "", /inactive/);
   } finally {
     await rm(fixture.base, { recursive: true, force: true });
   }

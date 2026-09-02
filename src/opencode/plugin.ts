@@ -4,6 +4,7 @@ import { parsePluginOptions } from "../config/options.js";
 import { getPresetPaths } from "../config/preset.js";
 import { compileHierarchyPrompts } from "../hierarchy/compiler.js";
 import { loadHierarchy } from "../hierarchy/loader.js";
+import { installOpenCodeConfig } from "./compile-config.js";
 
 const SERVICE_NAME = "folder-oriented-agents";
 
@@ -32,20 +33,43 @@ function errorMessage(error: unknown): string {
 }
 
 const FolderOrientedAgentsPlugin: Plugin = async (input, rawOptions) => {
+  let active = false;
+
   try {
     const options = parsePluginOptions(rawOptions);
     const paths = await getPresetPaths(input.client, options.preset);
     const hierarchy = await loadHierarchy(paths.orchestratorRoot);
     const compiledHierarchy = compileHierarchyPrompts(hierarchy);
 
-    await logOpenCode(input.client, "debug", "Phase E static prompt preflight completed", {
+    await logOpenCode(input.client, "debug", "Phase F config preflight ready", {
       preset: options.preset,
       presetRoot: paths.presetRoot,
       parallelConfigured: options.parallel !== undefined,
       agentCount: compiledHierarchy.agents.size,
       maxDepth: compiledHierarchy.maxDepth,
     });
+
+    return {
+      config: async (config) => {
+        active = false;
+        try {
+          installOpenCodeConfig(config, compiledHierarchy);
+          active = true;
+          await logOpenCode(input.client, "info", "FOA activation completed", {
+            preset: options.preset,
+            agentCount: compiledHierarchy.agents.size,
+            maxDepth: compiledHierarchy.maxDepth,
+          });
+        } catch (error) {
+          active = false;
+          await logOpenCode(input.client, "error", "FOA config preflight failed; plugin remains inactive", {
+            error: errorMessage(error),
+          });
+        }
+      },
+    };
   } catch (error) {
+    active = false;
     await logOpenCode(input.client, "error", "FOA startup preflight failed; plugin remains inactive", {
       error: errorMessage(error),
     });
