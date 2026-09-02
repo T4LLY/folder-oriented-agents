@@ -53,7 +53,7 @@ async function createPresetConfig() {
   return { base, config };
 }
 
-test("returns only the Phase F config hook after successful startup preflight", async () => {
+test("returns only the config hook when Phase H parallel policy is omitted", async () => {
   const fixture = await createPresetConfig();
   try {
     const fake = createClient({ config: fixture.config });
@@ -64,7 +64,7 @@ test("returns only the Phase F config hook after successful startup preflight", 
     assert.equal(typeof hooks.config, "function");
     assert.equal(fake.pathCalls, 1);
     assert.equal(fake.logs.at(-1)?.body.level, "debug");
-    assert.match(fake.logs.at(-1)?.body.message ?? "", /Phase F/);
+    assert.match(fake.logs.at(-1)?.body.message ?? "", /Phase H/);
 
     const config = {};
     await hooks.config(config);
@@ -167,4 +167,85 @@ test("keeps the production dependency surface minimal", () => {
     "@opencode-ai/plugin": "1.18.25",
   });
   assert.equal("p-queue" in packageJson.dependencies, false);
+});
+
+test("parallel policy exposes gated resource hooks and releases before nested Task inference", async () => {
+  const fixture = await createPresetConfig();
+  try {
+    const fake = createClient({ config: fixture.config });
+    const hooks = await plugin(
+      { client: fake.client },
+      { parallel: { default: 1 } },
+    );
+
+    assert.deepEqual(Object.keys(hooks), [
+      "config",
+      "chat.params",
+      "tool.execute.before",
+      "event",
+      "dispose",
+    ]);
+
+    const model = { id: "gpt-5.6-sol", providerID: "openai" };
+    const beforeActivation = hooks["chat.params"](
+      { sessionID: "before", agent: "orchestrator", model, provider: {}, message: {} },
+      {},
+    );
+    await beforeActivation;
+
+    const config = {};
+    await hooks.config(config);
+
+    await hooks["chat.params"](
+      { sessionID: "parent", agent: "orchestrator", model, provider: {}, message: {} },
+      {},
+    );
+    const child = hooks["chat.params"](
+      { sessionID: "child", agent: "orchestrator", model, provider: {}, message: {} },
+      {},
+    );
+    let childSettled = false;
+    void child.then(() => {
+      childSettled = true;
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(childSettled, false);
+
+    await hooks["tool.execute.before"](
+      { tool: "task", sessionID: "parent", callID: "task-call" },
+      { args: {} },
+    );
+    await child;
+    await hooks.event({ event: { type: "session.idle", properties: { sessionID: "child" } } });
+    await hooks.dispose();
+  } finally {
+    await rm(fixture.base, { recursive: true, force: true });
+  }
+});
+
+test("Phase F collision keeps Phase H resource hooks inactive", async () => {
+  const fixture = await createPresetConfig();
+  try {
+    const fake = createClient({ config: fixture.config });
+    const hooks = await plugin(
+      { client: fake.client },
+      { parallel: { default: 1 } },
+    );
+
+    const config = { agent: { orchestrator: { prompt: "owned" } } };
+    await hooks.config(config);
+
+    const model = { id: "gpt-5.6-sol", providerID: "openai" };
+    await hooks["chat.params"](
+      { sessionID: "one", agent: "orchestrator", model, provider: {}, message: {} },
+      {},
+    );
+    await hooks["chat.params"](
+      { sessionID: "two", agent: "orchestrator", model, provider: {}, message: {} },
+      {},
+    );
+    await hooks.dispose();
+  } finally {
+    await rm(fixture.base, { recursive: true, force: true });
+  }
 });

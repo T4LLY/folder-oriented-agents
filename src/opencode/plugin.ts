@@ -5,6 +5,7 @@ import { getPresetPaths } from "../config/preset.js";
 import { compileHierarchyPrompts } from "../hierarchy/compiler.js";
 import { loadHierarchy } from "../hierarchy/loader.js";
 import { installOpenCodeConfig } from "./compile-config.js";
+import { createResourceHooks } from "./resource-hooks.js";
 
 const SERVICE_NAME = "folder-oriented-agents";
 
@@ -40,8 +41,20 @@ const FolderOrientedAgentsPlugin: Plugin = async (input, rawOptions) => {
     const paths = await getPresetPaths(input.client, options.preset);
     const hierarchy = await loadHierarchy(paths.orchestratorRoot);
     const compiledHierarchy = compileHierarchyPrompts(hierarchy);
+    const resourceHooks =
+      options.parallel === undefined
+        ? {}
+        : createResourceHooks({
+            parallel: options.parallel,
+            agentIDs: new Set(compiledHierarchy.agents.keys()),
+            isActive: () => active,
+            onInvariantError: (error) =>
+              logOpenCode(input.client, "error", "FOA inference limiter invariant failure", {
+                error: errorMessage(error),
+              }),
+          });
 
-    await logOpenCode(input.client, "debug", "Phase F config preflight ready", {
+    await logOpenCode(input.client, "debug", "Phase H resource preflight ready", {
       preset: options.preset,
       presetRoot: paths.presetRoot,
       parallelConfigured: options.parallel !== undefined,
@@ -67,6 +80,7 @@ const FolderOrientedAgentsPlugin: Plugin = async (input, rawOptions) => {
           });
         }
       },
+      ...resourceHooks,
     };
   } catch (error) {
     active = false;

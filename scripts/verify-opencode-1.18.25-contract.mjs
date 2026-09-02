@@ -37,6 +37,10 @@ try {
   const task = await read(sourceRoot, "packages/opencode/src/tool/task.ts");
   const registry = await read(sourceRoot, "packages/opencode/src/tool/registry.ts");
   const agent = await read(sourceRoot, "packages/opencode/src/agent/agent.ts");
+  const pluginTypes = await read(sourceRoot, "packages/plugin/src/index.ts");
+  const request = await read(sourceRoot, "packages/opencode/src/session/llm/request.ts");
+  const prompt = await read(sourceRoot, "packages/opencode/src/session/prompt.ts");
+  const sdkTypes = await read(sourceRoot, "packages/sdk/js/src/gen/types.gen.ts");
 
   const taskChecks = [
     ["subagent_type parameter", /subagent_type:\s*Schema\.String/],
@@ -74,11 +78,40 @@ try {
     ["permission application", /Permission\.fromConfig\(value\.permission\s*\?\?\s*\{\}\)/],
   ];
 
+  const inferenceHookChecks = [
+    ["plugin dispose hook", /dispose\?:\s*\(\)\s*=>\s*Promise<void>/],
+    ["plugin event hook", /event\?:\s*\(input:\s*\{\s*event:\s*Event\s*\}\)\s*=>\s*Promise<void>/],
+    ["chat.params hook", /"chat\.params"\?:/],
+    ["chat.params resolved model input", /sessionID:\s*string;\s*agent:\s*string;\s*model:\s*Model;\s*provider:/],
+    ["tool.execute.before hook", /"tool\.execute\.before"\?:/],
+  ];
+
+  const requestChecks = [
+    ["chat.params trigger before prepared request return", /input\.plugin\.trigger\(\s*"chat\.params"[\s\S]*sessionID:\s*input\.sessionID[\s\S]*model:\s*input\.model[\s\S]*provider:\s*input\.provider/],
+  ];
+
+  const promptChecks = [
+    ["Task tool.execute.before trigger", /plugin\.trigger\(\s*"tool\.execute\.before",\s*\{\s*tool:\s*TaskTool\.id,\s*sessionID/],
+  ];
+
+  const eventChecks = [
+    ["session.idle event", /type:\s*"session\.idle"[\s\S]*sessionID:\s*string/],
+    ["session.status idle event", /type:\s*"session\.status"[\s\S]*status:\s*SessionStatus/],
+    ["session.deleted event", /type:\s*"session\.deleted"[\s\S]*info:\s*Session/],
+    ["session.error event", /type:\s*"session\.error"[\s\S]*sessionID\?:\s*string/],
+  ];
+
   for (const [description, pattern] of taskChecks) assertMatch("task.ts", task, description, pattern);
   for (const [description, pattern] of registryChecks) assertMatch("registry.ts", registry, description, pattern);
   for (const [description, pattern] of agentChecks) assertMatch("agent.ts", agent, description, pattern);
+  for (const [description, pattern] of inferenceHookChecks)
+    assertMatch("packages/plugin/src/index.ts", pluginTypes, description, pattern);
+  for (const [description, pattern] of requestChecks) assertMatch("request.ts", request, description, pattern);
+  for (const [description, pattern] of promptChecks) assertMatch("prompt.ts", prompt, description, pattern);
+  for (const [description, pattern] of eventChecks)
+    assertMatch("packages/sdk/js/src/gen/types.gen.ts", sdkTypes, description, pattern);
 
-  console.log(`OpenCode ${EXPECTED_VERSION} standard Task contract: PASS`);
+  console.log(`OpenCode ${EXPECTED_VERSION} standard Task + inference hook contract: PASS`);
   console.log(`Verified source root: ${resolve(sourceRoot)}`);
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error));

@@ -6,22 +6,22 @@ The canonical reimplementation contract is `docs/folder-oriented-agents-reimplem
 
 ## Current implementation phase
 
-Phase F — OpenCode config compiler / activation.
+Phase H — inference parallel policy.
 
-The package now validates and loads the selected filesystem hierarchy, reconciles persistent child ordering, compiles byte-stable static prompts, and atomically plans/installs FOA Agent entries through the public OpenCode `config` hook. Direct-child topology generates `permission.task`, Agent collisions fail closed, and `subagent_depth` is raised only as needed. OpenCode still owns Task/Session lifecycle and runtime permission evaluation.
+The package validates and loads the selected filesystem hierarchy, reconciles persistent child ordering, compiles byte-stable static prompts, atomically installs FOA Agent entries through the public OpenCode `config` hook, and optionally limits concurrent provider/model inference when `parallel` is configured. The limiter is a small keyed FIFO gate acquired from `chat.params` and released before tool execution, with Session-event cleanup fallbacks. OpenCode still owns Task/Session lifecycle, tool execution, runtime permission evaluation, cancellation, errors, history, and recovery.
 
-The project intentionally has no custom delegation tool, custom Task model, scheduler, persistence layer, Host adapter, runtime database, runtime hierarchy state, XDG/home config-path resolver, or legacy FOA runtime config loader.
+The project intentionally has no custom delegation tool, custom Task model, hierarchy scheduler, persistence layer, Host adapter, runtime database, runtime hierarchy state, XDG/home config-path resolver, or legacy FOA runtime config loader.
 
 ## Checks
 
 npm install
 npm run check
 
-openspec validate phase-f-opencode-config-activation --strict
+openspec validate phase-h-inference-parallel-policy --strict
 
 ## OpenCode 1.18.25 contract verification
 
-Phase G keeps delegation runtime inside OpenCode standard `task`. To verify the pinned host source contract against an OpenCode v1.18.25 checkout, run:
+Phase G/H depend on OpenCode standard Task plus the public inference/tool/event hook surfaces. To verify the pinned host source contract against an OpenCode v1.18.25 checkout, run:
 
     npm run contract:opencode -- <path-to-opencode-source>
 
