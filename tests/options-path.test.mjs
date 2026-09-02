@@ -155,6 +155,18 @@ test("uses client.path.get as the only OpenCode config path source", async () =>
   }
 });
 
+test(
+  "preserves an absolute Windows config drive",
+  { skip: process.platform !== "win32" },
+  () => {
+    const paths = resolvePresetPaths("E:\\reported\\config", "default");
+    assert.equal(
+      paths.presetRoot,
+      "E:\\reported\\config\\folder-oriented-agents\\presets\\default",
+    );
+  },
+);
+
 test("fails when the OpenCode path API does not provide a config path", async () => {
   const client = {
     path: {

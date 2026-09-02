@@ -6,9 +6,9 @@ The canonical reimplementation contract is `docs/folder-oriented-agents-reimplem
 
 ## Current implementation phase
 
-Phase I — cutover deletion gate.
+Phase J — final audit.
 
-The Version 3 implementation now contains only the static hierarchy/config compiler, OpenCode integration, and the optional inference-only limiter. The former custom delegation, Task state, hierarchy scheduler, persistence, Host adapter, diagnostics, runtime database, prompt composer, legacy config loader, and `p-queue` architecture are absent and guarded by `npm run audit:cutover`.
+The Version 3 production implementation contains only plugin/config validation, filesystem hierarchy compilation, OpenCode config integration, and the optional inference-only limiter. Former custom delegation, Task state, hierarchy scheduling, persistence, Host adapters, diagnostics, runtime databases, dynamic hierarchy prompt injection, legacy config loading, and `p-queue` are intentionally absent.
 
 OpenCode remains the source of truth for Task/Session lifecycle, permission evaluation, child Sessions, cancellation, errors, history, recovery, and model/provider execution semantics.
 
@@ -17,11 +17,13 @@ OpenCode remains the source of truth for Task/Session lifecycle, permission eval
 npm install
 npm run check
 
-openspec validate phase-i-cutover-deletion --strict
+`npm run check` runs TypeScript typechecking, the complete Node test suite, the Phase I cutover audit, and the Phase J final audit. The final audit enforces the pinned production dependency, private-import boundary, forbidden runtime markers, and the 1,200 nonblank production LOC hard ceiling.
+
+openspec validate phase-j-final-audit --strict
 
 ## OpenCode 1.18.25 contract verification
 
-Phase G/H depend on OpenCode standard Task plus the public inference/tool/event hook surfaces. To verify the pinned host source contract against an OpenCode v1.18.25 checkout, run:
+Phase G/H/J depend on OpenCode standard Task plus the public inference/tool/event hook surfaces. To verify the pinned host source contract against an OpenCode v1.18.25 checkout, run:
 
     npm run contract:opencode -- <path-to-opencode-source>
 
