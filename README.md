@@ -8,7 +8,7 @@ The canonical reimplementation contract is `docs/folder-oriented-agents-reimplem
 
 Phase C — Hierarchy source loader.
 
-The package now validates the FOA-owned plugin-option envelope, derives the selected preset only from OpenCode SDK `client.path.get().config`, and loads that preset into readonly filesystem hierarchy source data with strict Agent/file/settings safety checks. `order.json` reconciliation, prompt compilation, OpenCode config mutation, and inference limiting remain deferred to their specified phases.
+The package now validates the FOA-owned plugin-option envelope, derives the selected preset only from the `config` value in the OpenCode SDK `client.path.get()` response data, and loads that preset into readonly filesystem hierarchy source data with strict Agent/file/settings safety checks. `order.json` reconciliation, prompt compilation, OpenCode config mutation, and inference limiting remain deferred to their specified phases.
 
 The project intentionally has no custom delegation tool, custom Task model, scheduler, persistence layer, Host adapter, runtime database, runtime hierarchy state, XDG/home config-path resolver, or legacy FOA runtime config loader.
 

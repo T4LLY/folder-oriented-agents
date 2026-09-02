@@ -46,12 +46,12 @@ export async function getPresetPaths(
   client: PluginInput["client"],
   preset: string,
 ): Promise<PresetPaths> {
-  const openCodePath = await client.path.get({
-    responseStyle: "data",
+  const openCodePathResponse = await client.path.get({
     throwOnError: true,
   });
+  const openCodePath = openCodePathResponse.data;
 
-  if (openCodePath === undefined || typeof openCodePath.config !== "string" || openCodePath.config.length === 0) {
+  if (typeof openCodePath.config !== "string" || openCodePath.config.length === 0) {
     throw new FolderOrientedAgentsError("OpenCode path API did not return a usable config path");
   }
 

@@ -22,10 +22,14 @@ function createClient({ config = "/opencode/config", pathError, logError } = {})
           pathCalls += 1;
           if (pathError) throw pathError;
           return {
-            state: "/opencode/state",
-            config,
-            worktree: "/project",
-            directory: "/project",
+            data: {
+              state: "/opencode/state",
+              config,
+              worktree: "/project",
+              directory: "/project",
+            },
+            request: {},
+            response: {},
           };
         },
       },

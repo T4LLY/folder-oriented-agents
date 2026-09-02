@@ -125,10 +125,14 @@ test("uses client.path.get as the only OpenCode config path source", async () =>
       async get(options) {
         calls.push(options);
         return {
-          state: "/state",
-          config: "/reported/config",
-          worktree: "/reported/worktree",
-          directory: "/reported/directory",
+          data: {
+            state: "/state",
+            config: "/reported/config",
+            worktree: "/reported/worktree",
+            directory: "/reported/directory",
+          },
+          request: {},
+          response: {},
         };
       },
     },
@@ -142,7 +146,7 @@ test("uses client.path.get as the only OpenCode config path source", async () =>
     const paths = await getPresetPaths(client, "default");
     assert.equal(paths.openCodeConfig, "/reported/config");
     assert.equal(paths.presetRoot, resolve("/reported/config", "folder-oriented-agents", "presets", "default"));
-    assert.deepEqual(calls, [{ responseStyle: "data", throwOnError: true }]);
+    assert.deepEqual(calls, [{ throwOnError: true }]);
   } finally {
     if (oldXdg === undefined) delete process.env.XDG_CONFIG_HOME;
     else process.env.XDG_CONFIG_HOME = oldXdg;
@@ -155,7 +159,16 @@ test("fails when the OpenCode path API does not provide a config path", async ()
   const client = {
     path: {
       async get() {
-        return undefined;
+        return {
+          data: {
+            state: "/state",
+            config: "",
+            worktree: "/worktree",
+            directory: "/directory",
+          },
+          request: {},
+          response: {},
+        };
       },
     },
   };

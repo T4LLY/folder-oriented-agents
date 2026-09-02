@@ -30,7 +30,7 @@ Provider `default` and `models` remain optional because the canonical resolution
 
 ### Decision: Ask the SDK for data directly and throw on transport/API failure
 
-`client.path.get({ responseStyle: "data", throwOnError: true })` keeps the call on the public SDK surface and yields the typed `Path` data directly. A failure is handled by the plugin preflight catch and does not trigger any FOA fallback path logic.
+`client.path.get({ throwOnError: true })` keeps the call on the public SDK surface. In `@opencode-ai/sdk` 1.18.25, the generated method type uses the default fields response shape, so FOA reads the typed `Path` from the returned `.data` field. A failure is handled by the plugin preflight catch and does not trigger any FOA fallback path logic.
 
 ### Decision: Derive paths with Node path APIs and retain a containment check
 
