@@ -28,7 +28,8 @@ export function resolvePresetPaths(openCodeConfig: string, preset: string): Pres
     throw new FolderOrientedAgentsError("OpenCode path API returned an invalid config path");
   }
 
-  const foaConfigRoot = join(openCodeConfig, FOA_DIRECTORY);
+  const resolvedOpenCodeConfig = resolve(openCodeConfig);
+  const foaConfigRoot = join(resolvedOpenCodeConfig, FOA_DIRECTORY);
   const presetsRoot = join(foaConfigRoot, PRESETS_DIRECTORY);
   const presetRoot = join(presetsRoot, preset);
   assertContained(resolve(presetsRoot), resolve(presetRoot));
