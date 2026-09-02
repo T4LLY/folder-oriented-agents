@@ -18,3 +18,11 @@ npm install
 npm run check
 
 openspec validate phase-f-opencode-config-activation --strict
+
+## OpenCode 1.18.25 contract verification
+
+Phase G keeps delegation runtime inside OpenCode standard `task`. To verify the pinned host source contract against an OpenCode v1.18.25 checkout, run:
+
+    npm run contract:opencode -- <path-to-opencode-source>
+
+This verifier reads the actual OpenCode checkout; it does not simulate Task behavior inside FOA.
