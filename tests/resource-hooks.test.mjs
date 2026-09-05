@@ -134,6 +134,21 @@ for (const event of [
   });
 }
 
+test("dispose cancels existing waits and bypasses later calls even if activation stays true", async () => {
+  const { hooks, invariantErrors, setActive } = fixture();
+  await hooks["chat.params"](chatInput("held"), {});
+  const waiting = hooks["chat.params"](chatInput("waiting"), {});
+  const canceled = assert.rejects(waiting, /disposed/);
+  await hooks.dispose();
+  await canceled;
+  setActive(true);
+  await hooks["chat.params"](chatInput("late"), {});
+  await hooks["tool.execute.before"]({ tool: "bash", sessionID: "held", callID: "late" }, { args: {} });
+  await hooks.event({ event: { type: "session.idle", properties: { sessionID: "held" } } });
+  await hooks.dispose();
+  assert.deepEqual(invariantErrors, []);
+});
+
 test("unrelated events do not release a held permit", async () => {
   const { hooks } = fixture();
   await hooks["chat.params"](chatInput("first"), {});

@@ -33,10 +33,11 @@ export function createResourceHooks(options: ResourceHookOptions): Pick<
   "chat.params" | "tool.execute.before" | "event" | "dispose"
 > {
   const limiter = new KeyedInferenceLimiter(options.parallel);
+  let disposed = false;
 
   return {
     "chat.params": async (input) => {
-      if (!options.isActive()) return;
+      if (disposed || !options.isActive()) return;
       if (!options.agentIDs.has(input.agent)) return;
 
       try {
@@ -56,11 +57,11 @@ export function createResourceHooks(options: ResourceHookOptions): Pick<
       }
     },
     "tool.execute.before": async (input) => {
-      if (!options.isActive()) return;
+      if (disposed || !options.isActive()) return;
       limiter.release(input.sessionID);
     },
     event: async ({ event }) => {
-      if (!options.isActive()) return;
+      if (disposed || !options.isActive()) return;
       const sessionID = sessionIDFromEvent(event);
       if (sessionID === undefined) return;
 
@@ -71,6 +72,7 @@ export function createResourceHooks(options: ResourceHookOptions): Pick<
       limiter.release(sessionID);
     },
     dispose: async () => {
+      disposed = true;
       limiter.dispose();
     },
   };
