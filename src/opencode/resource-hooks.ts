@@ -14,13 +14,16 @@ export interface ResourceHookOptions {
 function sessionIDFromEvent(event: Parameters<NonNullable<Hooks["event"]>>[0]["event"]): string | undefined {
   switch (event.type) {
     case "session.idle":
+    case "session.compacted":
       return event.properties.sessionID;
     case "session.error":
       return event.properties.sessionID;
     case "session.deleted":
       return event.properties.info.id;
     case "session.status":
-      return event.properties.status.type === "idle" ? event.properties.sessionID : undefined;
+      return event.properties.status.type === "idle" || event.properties.status.type === "retry"
+        ? event.properties.sessionID
+        : undefined;
     default:
       return undefined;
   }

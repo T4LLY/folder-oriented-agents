@@ -115,6 +115,25 @@ test("duplicate acquire is reported as an invariant failure and rethrown", async
   await hooks.dispose();
 });
 
+for (const event of [
+  { type: "session.status", properties: { sessionID: "first", status: { type: "retry" } } },
+  { type: "session.compacted", properties: { sessionID: "first" } },
+]) {
+  test(`${event.type} permits same-session re-inference behind existing waiters`, async () => {
+    const { hooks, invariantErrors } = fixture();
+    await hooks["chat.params"](chatInput("first"), {});
+    const second = hooks["chat.params"](chatInput("second"), {});
+    await hooks.event({ event });
+    const resumed = hooks["chat.params"](chatInput("first"), {});
+    assert.equal(await pendingAfterTurn(resumed), true);
+    await second;
+    await hooks.event({ event: { type: "session.idle", properties: { sessionID: "second" } } });
+    await resumed;
+    assert.deepEqual(invariantErrors, []);
+    await hooks.dispose();
+  });
+}
+
 test("unrelated events do not release a held permit", async () => {
   const { hooks } = fixture();
   await hooks["chat.params"](chatInput("first"), {});
