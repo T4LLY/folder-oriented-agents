@@ -33,10 +33,6 @@ interface BucketState {
   readonly queue: Waiter[];
 }
 
-function hasOwn<T extends object>(value: T, key: PropertyKey): boolean {
-  return Object.hasOwn(value, key);
-}
-
 function globalBucket(limit: number): ResolvedInferenceBucket {
   return Object.freeze({ key: "global", limit });
 }
@@ -55,11 +51,11 @@ export function resolveInferenceBucket(
   modelID: string,
 ): ResolvedInferenceBucket {
   const provider =
-    policy.providers !== undefined && hasOwn(policy.providers, providerID)
+    policy.providers !== undefined && Object.hasOwn(policy.providers, providerID)
       ? policy.providers[providerID]
       : undefined;
 
-  if (provider?.models !== undefined && hasOwn(provider.models, modelID)) {
+  if (provider?.models !== undefined && Object.hasOwn(provider.models, modelID)) {
     return modelBucket(providerID, modelID, provider.models[modelID]!);
   }
   if (provider?.default !== undefined) return providerBucket(providerID, provider.default);
@@ -173,7 +169,6 @@ export class KeyedInferenceLimiter implements InferenceLimiter {
       const waiter = bucket.queue.shift();
       if (waiter === undefined) break;
       if (waiter.canceled) continue;
-      if (this.#waitingBySession.get(waiter.sessionID) !== waiter) continue;
 
       this.#waitingBySession.delete(waiter.sessionID);
       this.#heldBySession.set(waiter.sessionID, bucketKey);

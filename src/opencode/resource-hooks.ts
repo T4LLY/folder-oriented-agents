@@ -15,7 +15,6 @@ function sessionIDFromEvent(event: Parameters<NonNullable<Hooks["event"]>>[0]["e
   switch (event.type) {
     case "session.idle":
     case "session.compacted":
-      return event.properties.sessionID;
     case "session.error":
       return event.properties.sessionID;
     case "session.deleted":

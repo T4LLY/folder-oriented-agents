@@ -10,18 +10,6 @@ import type { AgentSource, Hierarchy } from "./types.js";
 const ROOT_AGENT_ID = "orchestrator";
 const AGENT_ID_PATTERN = /^[a-z0-9_-]+$/;
 
-interface MutableAgentSource {
-  readonly id: string;
-  readonly directory: string;
-  readonly parentId?: string;
-  readonly childIds: readonly string[];
-  readonly depth: number;
-  readonly agentPrompt: string;
-  readonly description?: string;
-  readonly parentPrompt?: string;
-  readonly settings: AgentSource["settings"];
-}
-
 function fail(message: string, cause?: unknown): never {
   throw new FolderOrientedAgentsError(message, cause === undefined ? undefined : { cause });
 }
@@ -91,13 +79,6 @@ function sortDirectoryEntries(entries: readonly Dirent[]): readonly Dirent[] {
   return [...entries].sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
 }
 
-function freezeSource(source: MutableAgentSource): AgentSource {
-  return Object.freeze({
-    ...source,
-    childIds: Object.freeze([...source.childIds]),
-  });
-}
-
 export async function loadHierarchy(orchestratorRoot: string): Promise<Hierarchy> {
   await requireOrdinaryDirectory(orchestratorRoot, "Root Agent directory");
 
@@ -120,7 +101,7 @@ export async function loadHierarchy(orchestratorRoot: string): Promise<Hierarchy
     if (seenIds.has(id)) fail(`Duplicate Agent ID in selected preset: ${id}`);
     seenIds.add(id);
 
-    await requireOrdinaryDirectory(directory, `Agent directory ${id}`);
+    if (parentId !== undefined) await requireOrdinaryDirectory(directory, `Agent directory ${id}`);
 
     const agentPath = join(directory, "agent.md");
     const settingsPath = join(directory, "settings.json");
@@ -144,11 +125,11 @@ export async function loadHierarchy(orchestratorRoot: string): Promise<Hierarchy
       if (entry.isDirectory()) childEntries.push(entry);
     }
 
-    const source = freezeSource({
+    const source: AgentSource = Object.freeze({
       id,
       directory: resolve(directory),
       ...(parentId === undefined ? {} : { parentId }),
-      childIds: childEntries.map((entry) => entry.name),
+      childIds: Object.freeze(childEntries.map((entry) => entry.name)),
       depth,
       agentPrompt,
       ...(description === undefined ? {} : { description }),

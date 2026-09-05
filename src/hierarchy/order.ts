@@ -125,17 +125,10 @@ async function writeOrderAtomically(orderPath: string, order: readonly string[])
   }
 }
 
-function freezeSourceWithOrder(source: AgentSource, childIds: readonly string[]): AgentSource {
-  return Object.freeze({
-    ...source,
-    childIds: Object.freeze([...childIds]),
-  });
-}
-
 function rebuildHierarchy(hierarchy: Hierarchy, plans: readonly OrderPlan[]): Hierarchy {
   const agents = new Map<string, AgentSource>();
   for (const plan of plans) {
-    agents.set(plan.source.id, freezeSourceWithOrder(plan.source, plan.nextOrder));
+    agents.set(plan.source.id, Object.freeze({ ...plan.source, childIds: plan.nextOrder }));
   }
 
   const root = agents.get(hierarchy.root.id);
