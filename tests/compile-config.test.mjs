@@ -116,6 +116,21 @@ test("compiles known settings, defaults modes, descriptions, and direct-child ta
   }
 });
 
+test("preserves explicit modes regardless of hierarchy position", async () => {
+  const result = await compiledFixture({ mode: "subagent" }, async (paths) => {
+    await addChild(paths.orchestratorRoot, "worker", { settings: { mode: "primary" } });
+  });
+  try {
+    const config = {};
+    installOpenCodeConfig(config, result.compiled);
+    assert.equal(config.agent.orchestrator.mode, "subagent");
+    assert.equal(config.agent.worker.mode, "primary");
+    assert.deepEqual(config.agent.orchestrator.permission.task, { "*": "deny", worker: "allow" });
+  } finally {
+    await cleanup(result);
+  }
+});
+
 test("normalizes scalar OpenCode permission action only as needed to add generated task policy", async () => {
   const result = await compiledFixture({ permission: "deny" });
   try {
