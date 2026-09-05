@@ -67,6 +67,17 @@ test("loads root-only hierarchy as immutable compile input", async () => {
   });
 });
 
+test("ignores root description.md and parent.md as specified", async () => {
+  await withFixture(async ({ paths }) => {
+    await writeFile(join(paths.orchestratorRoot, "description.md"), "unused root description\n", "utf8");
+    await writeFile(join(paths.orchestratorRoot, "parent.md"), "unused root routing\n", "utf8");
+    const hierarchy = await loadHierarchy(paths.orchestratorRoot);
+    assert.equal(hierarchy.root.description, undefined);
+    assert.equal(hierarchy.root.parentPrompt, undefined);
+    assert.equal(hierarchy.root.agentPrompt, "root prompt\n");
+  });
+});
+
 test("recursively loads every direct child directory and computes global depth", async () => {
   await withFixture(async ({ paths }) => {
     const explorer = await addChild(paths.orchestratorRoot, "explorer", { settings: { mode: "all" } });
