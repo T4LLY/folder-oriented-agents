@@ -96,6 +96,17 @@ test("session.error cancels held or waiting sessions", async () => {
   await hooks.dispose();
 });
 
+test("anonymous session.error does not cancel unrelated sessions", async () => {
+  const { hooks } = fixture();
+  await hooks["chat.params"](chatInput("held"), {});
+  const waiting = hooks["chat.params"](chatInput("waiting"), {});
+  await hooks.event({ event: { type: "session.error", properties: { error: { name: "UnknownError", data: { message: "Plugin failed to load" } } } } });
+  assert.equal(await pendingAfterTurn(waiting), true);
+  await hooks.event({ event: { type: "session.error", properties: { sessionID: "held", error: undefined } } });
+  await waiting;
+  await hooks.dispose();
+});
+
 test("session.deleted cancels by deleted Session info id", async () => {
   const { hooks } = fixture();
   await hooks["chat.params"](chatInput("deleted"), {});
