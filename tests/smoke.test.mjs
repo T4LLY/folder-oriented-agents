@@ -164,7 +164,7 @@ test("keeps the production dependency surface minimal", () => {
   const packageJson = JSON.parse(readFileSync("package.json", "utf8"));
 
   assert.deepEqual(packageJson.dependencies, {
-    "@opencode-ai/plugin": "1.18.25",
+    "@opencode-ai/plugin": "*",
   });
   assert.equal("p-queue" in packageJson.dependencies, false);
 });

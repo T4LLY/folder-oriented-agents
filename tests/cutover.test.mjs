@@ -17,6 +17,6 @@ test("cutover audit rejects no legacy runtime surface in the current tree", () =
 
 test("production dependencies remain OpenCode-only after cutover", () => {
   assert.deepEqual(packageJson.dependencies, {
-    "@opencode-ai/plugin": "1.18.25",
+    "@opencode-ai/plugin": "*",
   });
 });

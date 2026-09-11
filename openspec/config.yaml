@@ -3,7 +3,7 @@ schema: spec-driven
 context: |
   Project: folder-oriented-agents (FOA).
   Canonical specification: docs/folder-oriented-agents-reimplementation-spec-ver3.md.
-  Target OpenCode integration: @opencode-ai/plugin 1.18.25 / OpenCode v1.18.25.
+  OpenCode integration: public @opencode-ai/plugin contract; no exact OpenCode version target.
 
   Development method:
   - Implement the canonical Phase A through Phase J in order.

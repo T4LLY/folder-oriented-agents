@@ -10,7 +10,7 @@ import { loadHierarchy } from "../dist/hierarchy/loader.js";
 import {
   compileOpenCodeAgent,
   installOpenCodeConfig,
-  OPENCODE_1_18_25_BUILTIN_AGENT_IDS,
+  OPENCODE_BUILTIN_AGENT_IDS,
   planOpenCodeConfig,
 } from "../dist/opencode/compile-config.js";
 
@@ -180,8 +180,8 @@ test("rejects existing user Agent collision before any config mutation", async (
   }
 });
 
-test("rejects every OpenCode 1.18.25 built-in Agent ID as an FOA collision", async () => {
-  for (const id of OPENCODE_1_18_25_BUILTIN_AGENT_IDS) {
+test("rejects every reserved OpenCode built-in Agent ID as an FOA collision", async () => {
+  for (const id of OPENCODE_BUILTIN_AGENT_IDS) {
     if (id === "orchestrator") continue;
     const result = await compiledFixture({}, async (paths) => {
       await addChild(paths.orchestratorRoot, id);

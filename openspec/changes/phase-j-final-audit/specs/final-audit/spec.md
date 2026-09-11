@@ -7,8 +7,8 @@ FOA MUST provide a deterministic final audit that fails if forbidden legacy runt
 - **WHEN** the final audit scans `src/**/*.ts`
 - **THEN** the audit fails before release validation can pass
 
-### Requirement: Production Dependency Surface Is Exactly Pinned
-FOA MUST keep `@opencode-ai/plugin@1.18.25` as its only production dependency and MUST keep the package-lock root dependency consistent with that pin.
+### Requirement: Production Dependency Surface Is Version-Agnostic
+FOA MUST keep unversioned `@opencode-ai/plugin@*` as its only production dependency and MUST keep the package-lock root dependency specifier consistent without treating the lockfile-resolved version as a compatibility target.
 
 #### Scenario: Another production dependency is added
 - **WHEN** the final audit reads package metadata
@@ -29,9 +29,9 @@ The final validation gate MUST include Windows config-path behavior, symlink/jun
 - **THEN** the Node test suite exercises the applicable platform and prompt stability contracts
 - **AND** repository-level cutover/final audits execute after the tests
 
-### Requirement: OpenCode Host Contract Uses Real 1.18.25 Source
-Final host-contract verification MUST continue to inspect an actual OpenCode 1.18.25 source checkout and MUST NOT substitute an FOA-owned Task simulator.
+### Requirement: OpenCode Host Contract Uses Real Source
+Final host-contract verification MUST inspect an actual OpenCode source checkout without requiring an exact version and MUST NOT substitute an FOA-owned Task simulator.
 
 #### Scenario: Final host contract is verified
 - **WHEN** `contract:opencode` is given an OpenCode source root
-- **THEN** it verifies the pinned version and standard Task/inference-hook source contracts
+- **THEN** it verifies the standard Task/inference-hook source contracts regardless of the checkout version string

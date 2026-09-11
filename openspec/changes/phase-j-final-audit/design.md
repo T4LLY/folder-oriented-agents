@@ -8,9 +8,9 @@ The completed implementation is intentionally small because OpenCode owns Task/S
 
 The final audit counts nonblank lines in `src/**/*.ts` and fails above 1,200. The recommended 700–1,050 range remains guidance; validation is not weakened merely to reduce LOC.
 
-### Pin the production dependency surface exactly
+### Keep the production dependency surface explicit but version-agnostic
 
-The final audit requires the only production dependency, and the lockfile root dependency, to be `@opencode-ai/plugin@1.18.25`.
+The final audit requires the only production dependency, and the lockfile root dependency specifier, to be `@opencode-ai/plugin@*`; the lockfile-resolved package version is a reproducibility snapshot, not a compatibility target.
 
 ### Audit public integration boundaries, not OpenCode internals
 
@@ -22,7 +22,7 @@ Windows path behavior, symlink/junction rejection, prompt byte stability, atomic
 
 ### Keep the OpenCode source contract external and real
 
-`contract:opencode` continues to inspect an actual 1.18.25 source checkout. Phase J does not vendor a source snapshot and does not simulate standard Task behavior inside FOA.
+`contract:opencode` continues to inspect an actual OpenCode source checkout without an exact-version gate. Phase J does not vendor a source snapshot and does not simulate standard Task behavior inside FOA.
 
 ## Risks / Trade-offs
 

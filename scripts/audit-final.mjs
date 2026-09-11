@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const srcRoot = join(root, "src");
 const LOC_HARD_CEILING = 1_200;
-const PINNED_PLUGIN_VERSION = "1.18.25";
+const OPENCODE_PLUGIN_SPECIFIER = "*";
 
 const forbiddenSourcePatterns = [
   ["custom delegate_parallel", /\bdelegate_parallel\b/],
@@ -71,7 +71,7 @@ for (const file of sourceFiles) {
 
   for (const specifier of importSpecifiers(source)) {
     if (isPrivateOpenCodeImport(specifier)) {
-      violations.push(`private/non-pinned OpenCode import ${JSON.stringify(specifier)} in ${relative(root, file)}`);
+      violations.push(`private OpenCode import ${JSON.stringify(specifier)} in ${relative(root, file)}`);
     }
   }
 }
@@ -86,10 +86,10 @@ const productionDependencyNames = Object.keys(productionDependencies).sort();
 if (
   productionDependencyNames.length !== 1 ||
   productionDependencyNames[0] !== "@opencode-ai/plugin" ||
-  productionDependencies["@opencode-ai/plugin"] !== PINNED_PLUGIN_VERSION
+  productionDependencies["@opencode-ai/plugin"] !== OPENCODE_PLUGIN_SPECIFIER
 ) {
   violations.push(
-    `production dependencies must be exactly @opencode-ai/plugin@${PINNED_PLUGIN_VERSION}`,
+    `production dependencies must be exactly unversioned @opencode-ai/plugin@${OPENCODE_PLUGIN_SPECIFIER}`,
   );
 }
 
@@ -97,10 +97,10 @@ const packageLock = JSON.parse(await readFile(join(root, "package-lock.json"), "
 const lockRootDependencies = packageLock.packages?.[""]?.dependencies ?? {};
 if (
   Object.keys(lockRootDependencies).length !== 1 ||
-  lockRootDependencies["@opencode-ai/plugin"] !== PINNED_PLUGIN_VERSION
+  lockRootDependencies["@opencode-ai/plugin"] !== OPENCODE_PLUGIN_SPECIFIER
 ) {
   violations.push(
-    `lockfile root dependencies must pin @opencode-ai/plugin@${PINNED_PLUGIN_VERSION}`,
+    `lockfile root dependencies must use @opencode-ai/plugin@${OPENCODE_PLUGIN_SPECIFIER}`,
   );
 }
 
@@ -108,7 +108,7 @@ if (violations.length > 0) {
   fail(violations);
 } else {
   console.log(`final audit: production LOC ${productionLoc}/${LOC_HARD_CEILING} nonblank`);
-  console.log(`final audit: production dependency @opencode-ai/plugin@${PINNED_PLUGIN_VERSION}`);
+  console.log(`final audit: production dependency @opencode-ai/plugin@${OPENCODE_PLUGIN_SPECIFIER}`);
   console.log("final audit: private OpenCode imports 0");
   console.log("final audit: PASS");
 }

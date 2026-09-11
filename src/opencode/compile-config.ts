@@ -3,7 +3,7 @@ import type { Hooks } from "@opencode-ai/plugin";
 import { FolderOrientedAgentsError } from "../errors.js";
 import type { CompiledAgentSource, CompiledHierarchy } from "../hierarchy/types.js";
 
-export const OPENCODE_1_18_25_BUILTIN_AGENT_IDS = Object.freeze([
+export const OPENCODE_BUILTIN_AGENT_IDS = Object.freeze([
   "build",
   "plan",
   "general",
@@ -13,14 +13,14 @@ export const OPENCODE_1_18_25_BUILTIN_AGENT_IDS = Object.freeze([
   "summary",
 ] as const);
 
-const BUILTIN_AGENT_IDS = new Set<string>(OPENCODE_1_18_25_BUILTIN_AGENT_IDS);
+const BUILTIN_AGENT_IDS = new Set<string>(OPENCODE_BUILTIN_AGENT_IDS);
 
 type ConfigHookInput = Parameters<NonNullable<Hooks["config"]>>[0];
 type ConfigAgentMap = NonNullable<ConfigHookInput["agent"]>;
 type ConfigAgent = Exclude<ConfigAgentMap[string], undefined>;
 
-// @opencode-ai/sdk 1.18.25 does not expose core `subagent_depth` yet even
-// though OpenCode v1.18.25 reads it at runtime. Keep that drift isolated here.
+// The public plugin hook type may lag core config fields such as `subagent_depth`
+// even when OpenCode reads them at runtime. Keep that drift isolated here.
 type ConfigWithSubagentDepth = ConfigHookInput & {
   subagent_depth?: number;
 };
@@ -135,8 +135,8 @@ export function installOpenCodeConfig(config: ConfigHookInput, hierarchy: Compil
   const mutable = config as ConfigWithSubagentDepth;
 
   // Validation and all derived data are complete before either mutation occurs.
-  // The SDK's generated AgentConfig permission type lags the v1.18.25 core
-  // permission schema, so the cast stays at this public hook boundary only.
+  // The public AgentConfig permission type may lag the core permission schema,
+  // so the cast stays at this public hook boundary only.
   mutable.agent = plan.agent as ConfigAgentMap;
   mutable.subagent_depth = plan.subagentDepth;
 }

@@ -118,7 +118,7 @@ export function parseAgentSettings(value: unknown): AgentSettings {
     (typeof value.color !== "string" ||
       (!/^#[0-9a-fA-F]{6}$/.test(value.color) && !THEME_COLORS.has(value.color)))
   ) {
-    fail("settings.json color is not accepted by OpenCode 1.18.25");
+    fail("settings.json color is not accepted by the supported OpenCode contract");
   }
   if (value.steps !== undefined) assertPositiveSafeInteger(value.steps, "steps");
   if (value.options !== undefined && !isPlainObject(value.options)) {

@@ -56,8 +56,8 @@ FOA MUST reject Agent directory symlinks/junctions detected through Node filesys
 - **WHEN** Phase C scans the parent Agent
 - **THEN** loading fails closed
 
-### Requirement: Settings Use The Hook-Safe Target Envelope
-FOA MUST accept only `model`, `variant`, `temperature`, `top_p`, `mode`, `hidden`, `color`, `steps`, `options`, and `permission` in `settings.json`, MUST allow `{}`, and MUST validate only the canonical target-version-known basic shapes.
+### Requirement: Settings Use The Hook-Safe Contract Envelope
+FOA MUST accept only `model`, `variant`, `temperature`, `top_p`, `mode`, `hidden`, `color`, `steps`, `options`, and `permission` in `settings.json`, MUST allow `{}`, and MUST validate only the canonical contract-known basic shapes.
 
 #### Scenario: Unknown or deprecated settings field is present
 - **GIVEN** `settings.json` containing `prompt`, `tools`, `maxSteps`, `skills`, `mcps`, or another unknown top-level field
@@ -65,7 +65,7 @@ FOA MUST accept only `model`, `variant`, `temperature`, `top_p`, `mode`, `hidden
 - **THEN** loading fails closed
 
 ### Requirement: Task Permission Is Reserved For Topology
-FOA MUST reject an explicit `permission.task` in `settings.json` while allowing other target-compatible OpenCode permission action/rule structures.
+FOA MUST reject an explicit `permission.task` in `settings.json` while allowing other contract-compatible OpenCode permission action/rule structures.
 
 #### Scenario: Agent settings attempt to allow a task target
 - **GIVEN** `settings.json` containing `permission.task`

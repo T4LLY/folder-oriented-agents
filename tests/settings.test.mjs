@@ -7,7 +7,7 @@ function expectInvalid(value, pattern) {
   assert.throws(() => parseAgentSettings(value), pattern);
 }
 
-test("accepts the hook-safe OpenCode 1.18.25 settings envelope", () => {
+test("accepts the hook-safe OpenCode settings envelope", () => {
   const settings = parseAgentSettings({
     model: "openai/gpt-5.6-sol",
     variant: "high",
@@ -45,7 +45,7 @@ test("accepts empty settings and action-form permission", () => {
   assert.deepEqual(parseAgentSettings({ permission: "deny" }), { permission: "deny" });
 });
 
-test("accepts only target OpenCode color forms", () => {
+test("accepts only contract-supported OpenCode color forms", () => {
   for (const color of ["primary", "secondary", "accent", "success", "warning", "error", "info", "#00ffaa"]) {
     assert.equal(parseAgentSettings({ color }).color, color);
   }

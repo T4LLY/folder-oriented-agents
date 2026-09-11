@@ -6,9 +6,9 @@
 
 ## 2. Final Repository Audit
 
-- [x] 2.1 Enforce exact production dependency `@opencode-ai/plugin@1.18.25` in manifest and lockfile root.
+- [x] 2.1 Enforce unversioned production dependency `@opencode-ai/plugin@*` in manifest and lockfile root specifier.
 - [x] 2.2 Count production nonblank LOC and fail above the canonical 1,200-line hard ceiling.
-- [x] 2.3 Reject private/non-pinned OpenCode imports from production source.
+- [x] 2.3 Reject private OpenCode imports from production source.
 - [x] 2.4 Reject strong legacy runtime, dynamic hierarchy injection, hot reload, and self-derived config-path markers.
 - [x] 2.5 Keep all final audit logic outside the production plugin runtime.
 
@@ -23,6 +23,6 @@
 
 - [x] 4.1 Run TypeScript typechecking, Node tests, cutover audit, and final audit.
 - [x] 4.2 Confirm production LOC is below the hard ceiling.
-- [x] 4.3 Confirm production dependency surface is exactly the pinned OpenCode plugin.
-- [ ] 4.4 Run `npm run contract:opencode -- <OpenCode-1.18.25-source-root>` against a real checkout.
+- [x] 4.3 Confirm production dependency surface is exactly the unversioned public OpenCode plugin.
+- [ ] 4.4 Run `npm run contract:opencode -- <OpenCode-source-root>` against a real checkout.
 - [ ] 4.5 Verify `openspec validate phase-j-final-audit --strict` in an environment with the OpenSpec CLI.

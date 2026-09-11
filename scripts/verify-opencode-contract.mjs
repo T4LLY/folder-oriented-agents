@@ -1,10 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
-const EXPECTED_VERSION = "1.18.25";
-
 function fail(message) {
-  console.error(`OpenCode ${EXPECTED_VERSION} contract verification failed: ${message}`);
+  console.error(`OpenCode contract verification failed: ${message}`);
   process.exitCode = 1;
 }
 
@@ -20,7 +18,7 @@ async function read(root, path) {
 const sourceRoot = process.argv[2] ?? process.env.OPENCODE_SOURCE_DIR;
 if (!sourceRoot) {
   console.error(
-    `Usage: node scripts/verify-opencode-${EXPECTED_VERSION}-contract.mjs <OpenCode source root>\n` +
+    `Usage: node scripts/verify-opencode-contract.mjs <OpenCode source root>\n` +
       `or set OPENCODE_SOURCE_DIR. The root must contain packages/opencode/package.json.`,
   );
   process.exit(2);
@@ -28,11 +26,10 @@ if (!sourceRoot) {
 
 try {
   const packageJson = JSON.parse(await read(sourceRoot, "packages/opencode/package.json"));
-  if (packageJson.version !== EXPECTED_VERSION) {
-    throw new Error(
-      `packages/opencode/package.json version is ${JSON.stringify(packageJson.version)}, expected ${EXPECTED_VERSION}`,
-    );
-  }
+  const detectedVersion =
+    typeof packageJson.version === "string" && packageJson.version.length > 0
+      ? packageJson.version
+      : "unknown";
 
   const task = await read(sourceRoot, "packages/opencode/src/tool/task.ts");
   const registry = await read(sourceRoot, "packages/opencode/src/tool/registry.ts");
@@ -111,7 +108,8 @@ try {
   for (const [description, pattern] of eventChecks)
     assertMatch("packages/sdk/js/src/gen/types.gen.ts", sdkTypes, description, pattern);
 
-  console.log(`OpenCode ${EXPECTED_VERSION} standard Task + inference hook contract: PASS`);
+  console.log("OpenCode standard Task + inference hook contract: PASS");
+  console.log(`Verified OpenCode source version: ${detectedVersion}`);
   console.log(`Verified source root: ${resolve(sourceRoot)}`);
 } catch (error) {
   fail(error instanceof Error ? error.message : String(error));

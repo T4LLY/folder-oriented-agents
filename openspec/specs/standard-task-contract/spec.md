@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: OpenCode Standard Task Owns Delegation Runtime
-FOA MUST rely on OpenCode 1.18.25 standard `task` for subagent selection, depth enforcement, authorization, child Session lifecycle, resume, model/variant inheritance, error propagation, foreground cancellation, and configured background execution, and MUST NOT implement a parallel FOA Task runtime.
+FOA MUST rely on the OpenCode standard `task` contract for subagent selection, depth enforcement, authorization, child Session lifecycle, resume, model/variant inheritance, error propagation, foreground cancellation, and configured background execution, and MUST NOT implement a parallel FOA Task runtime.
 
 #### Scenario: Parent delegates to direct child
 - **GIVEN** Phase F generated a `permission.task` rule that allows a direct child
@@ -29,12 +29,12 @@ FOA MUST rely on OpenCode's standard Task catalog to enumerate non-primary Agent
 - **AND** `tracer` is filtered out for the orchestrator
 
 ### Requirement: Contract Verification Uses Real OpenCode Source
-FOA MUST verify the Phase G host contract against an actual OpenCode source checkout identified as version `1.18.25` and MUST NOT replace that verification with an FOA Task simulator.
+FOA MUST verify the Phase G host contract against an actual OpenCode source checkout and MUST NOT replace that verification with an FOA Task simulator or an exact-version gate.
 
-#### Scenario: Wrong OpenCode source version is supplied
-- **GIVEN** the contract verifier is pointed at a checkout whose `packages/opencode/package.json` version is not `1.18.25`
+#### Scenario: Incompatible OpenCode source contract is supplied
+- **GIVEN** the contract verifier is pointed at an OpenCode checkout whose required Task or plugin hook contract has changed
 - **WHEN** verification runs
-- **THEN** verification fails before accepting Task contract evidence
+- **THEN** verification fails because required contract evidence is missing
 
 ### Requirement: FOA Exposes No Custom Delegation Tool
 FOA MUST NOT register custom `delegate`, `delegate_parallel`, or Task wrapper tools in Phase G.

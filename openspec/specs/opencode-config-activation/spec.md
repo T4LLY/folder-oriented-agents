@@ -29,7 +29,7 @@ When validated Agent permission is one OpenCode action string, FOA MUST preserve
 - **AND** it also contains the topology-generated `task` rule
 
 ### Requirement: Existing And Built-In Agent Collisions Fail Closed
-FOA MUST reject an FOA Agent ID that already exists as an input `config.agent` key or matches an OpenCode 1.18.25 built-in Agent ID, and MUST NOT overwrite, rename, or prefix either identity.
+FOA MUST reject an FOA Agent ID that already exists as an input `config.agent` key or matches a reserved OpenCode built-in Agent ID, and MUST NOT overwrite, rename, or prefix either identity.
 
 #### Scenario: Existing orchestrator config is present
 - **GIVEN** input config already contains Agent key `orchestrator`
@@ -40,7 +40,7 @@ FOA MUST reject an FOA Agent ID that already exists as an input `config.agent` k
 #### Scenario: FOA child is named explore
 - **GIVEN** a valid FOA child Agent named `explore`
 - **WHEN** Phase F plans activation
-- **THEN** activation fails because `explore` is a target built-in Agent ID
+- **THEN** activation fails because `explore` is a reserved built-in Agent ID
 
 ### Requirement: Tool Names Do Not Cause Agent Collision
 FOA MUST treat Agent and tool namespaces as separate and MUST NOT reject an Agent solely because its ID matches a tool ID.
