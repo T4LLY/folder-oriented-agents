@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Final Audit Enforces The Thin Production Boundary
-FOA MUST provide a deterministic final audit that fails if forbidden legacy runtime markers, dynamic hierarchy injection, hot reload, self-derived OpenCode config-path logic, or private OpenCode imports appear in production source.
+FOA MUST provide a deterministic final audit that fails if forbidden legacy runtime markers, dynamic hierarchy injection, hot reload, startup instance-SDK path discovery, config-path derivation outside `src/config/preset.ts`, or private OpenCode imports appear in production source.
 
 #### Scenario: Legacy responsibility returns to production source
 - **WHEN** the final audit scans `src/**/*.ts`

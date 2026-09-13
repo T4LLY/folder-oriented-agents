@@ -1,3 +1,7 @@
+import type { PluginModule } from "@opencode-ai/plugin";
+
+import FolderOrientedAgentsPlugin from "./opencode/plugin.js";
+
 export { FolderOrientedAgentsError } from "./errors.js";
 export {
   compileOpenCodeAgent,
@@ -5,4 +9,10 @@ export {
   OPENCODE_BUILTIN_AGENT_IDS,
   planOpenCodeConfig,
 } from "./opencode/compile-config.js";
-export { default } from "./opencode/plugin.js";
+
+const FolderOrientedAgentsModule: PluginModule = {
+  id: "folder-oriented-agents",
+  server: FolderOrientedAgentsPlugin,
+};
+
+export default FolderOrientedAgentsModule;

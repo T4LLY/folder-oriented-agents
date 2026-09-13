@@ -5,9 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import plugin, { FolderOrientedAgentsError } from "../dist/index.js";
+import pluginModule, { FolderOrientedAgentsError } from "../dist/index.js";
 
-function createClient({ config = "/opencode/config", pathError, logError } = {}) {
+const plugin = pluginModule.server;
+
+function createClient({ logError } = {}) {
   const logs = [];
   let pathCalls = 0;
 
@@ -20,17 +22,7 @@ function createClient({ config = "/opencode/config", pathError, logError } = {})
       path: {
         async get() {
           pathCalls += 1;
-          if (pathError) throw pathError;
-          return {
-            data: {
-              state: "/opencode/state",
-              config,
-              worktree: "/project",
-              directory: "/project",
-            },
-            request: {},
-            response: {},
-          };
+          throw new Error("client.path.get() must not be called during plugin startup");
         },
       },
       app: {
@@ -44,98 +36,111 @@ function createClient({ config = "/opencode/config", pathError, logError } = {})
 }
 
 async function createPresetConfig() {
-  const base = await mkdtemp(join(tmpdir(), "foa-phase-c-plugin-"));
-  const config = join(base, "config");
+  const base = await mkdtemp(join(tmpdir(), "foa-plugin-"));
+  const xdgConfigHome = join(base, "xdg");
+  const config = join(xdgConfigHome, "opencode");
   const root = join(config, "folder-oriented-agents", "presets", "default", "orchestrator");
   await mkdir(root, { recursive: true });
   await writeFile(join(root, "agent.md"), "root prompt\n", "utf8");
   await writeFile(join(root, "settings.json"), "{}\n", "utf8");
-  return { base, config };
+  return { base, xdgConfigHome };
 }
 
-test("returns only the config hook when Phase H parallel policy is omitted", async () => {
+async function withXdgConfig(xdgConfigHome, run) {
+  const previous = process.env.XDG_CONFIG_HOME;
+  process.env.XDG_CONFIG_HOME = xdgConfigHome;
+  try {
+    return await run();
+  } finally {
+    if (previous === undefined) delete process.env.XDG_CONFIG_HOME;
+    else process.env.XDG_CONFIG_HOME = previous;
+  }
+}
+
+test("exports the OpenCode PluginModule entrypoint and loads without startup SDK calls", async () => {
   const fixture = await createPresetConfig();
   try {
-    const fake = createClient({ config: fixture.config });
+    await withXdgConfig(fixture.xdgConfigHome, async () => {
+      const fake = createClient();
 
-    assert.equal(typeof plugin, "function");
-    const hooks = await plugin({ client: fake.client });
-    assert.deepEqual(Object.keys(hooks), ["config"]);
-    assert.equal(typeof hooks.config, "function");
-    assert.equal(fake.pathCalls, 1);
-    assert.equal(fake.logs.at(-1)?.body.level, "debug");
-    assert.match(fake.logs.at(-1)?.body.message ?? "", /startup preflight ready/);
+      assert.equal(pluginModule.id, "folder-oriented-agents");
+      assert.equal(typeof plugin, "function");
+      const hooks = await plugin({ client: fake.client });
+      assert.deepEqual(Object.keys(hooks), ["config"]);
+      assert.equal(typeof hooks.config, "function");
+      assert.equal(fake.pathCalls, 0);
+      assert.deepEqual(fake.logs, []);
 
-    const config = {};
-    await hooks.config(config);
-    assert.equal(config.agent.orchestrator.mode, "primary");
-    assert.equal(config.agent.orchestrator.prompt, "root prompt");
-    assert.deepEqual(config.agent.orchestrator.permission.task, { "*": "deny" });
-    assert.equal(config.subagent_depth, 1);
-    assert.equal(fake.logs.at(-1)?.body.level, "info");
-    assert.match(fake.logs.at(-1)?.body.message ?? "", /activation completed/);
+      const config = {};
+      await hooks.config(config);
+      assert.equal(config.agent.orchestrator.mode, "primary");
+      assert.equal(config.agent.orchestrator.prompt, "root prompt");
+      assert.deepEqual(config.agent.orchestrator.permission.task, { "*": "deny" });
+      assert.equal(config.subagent_depth, 1);
+      assert.equal(fake.pathCalls, 0);
+      assert.deepEqual(fake.logs, []);
+    });
   } finally {
     await rm(fixture.base, { recursive: true, force: true });
   }
 });
 
-test("config collision leaves host config unchanged and logs inactive", async () => {
+test("config collision rejects, leaves host config unchanged, and keeps hooks inactive", async () => {
   const fixture = await createPresetConfig();
   try {
-    const fake = createClient({ config: fixture.config });
-    const hooks = await plugin({ client: fake.client });
-    const existingAgent = { orchestrator: { prompt: "user-owned" } };
-    const config = { agent: existingAgent, subagent_depth: 9 };
+    await withXdgConfig(fixture.xdgConfigHome, async () => {
+      const fake = createClient();
+      const hooks = await plugin({ client: fake.client });
+      const existingAgent = { orchestrator: { prompt: "user-owned" } };
+      const config = { agent: existingAgent, subagent_depth: 9 };
 
-    await hooks.config(config);
+      await assert.rejects(() => hooks.config(config), /already exists|collision/i);
 
-    assert.equal(config.agent, existingAgent);
-    assert.equal(config.subagent_depth, 9);
-    assert.equal(fake.logs.at(-1)?.body.level, "error");
-    assert.match(fake.logs.at(-1)?.body.message ?? "", /inactive/);
+      assert.equal(config.agent, existingAgent);
+      assert.equal(config.subagent_depth, 9);
+      assert.equal(fake.pathCalls, 0);
+      assert.deepEqual(fake.logs, []);
+    });
   } finally {
     await rm(fixture.base, { recursive: true, force: true });
   }
 });
 
-test("invalid options fail closed before path discovery", async () => {
+test("invalid options reject before filesystem or SDK startup work", async () => {
   const fake = createClient();
 
-  assert.deepEqual(await plugin({ client: fake.client }, { configDir: "/legacy" }), {});
+  await assert.rejects(() => plugin({ client: fake.client }, { configDir: "/legacy" }), /unknown field/);
   assert.equal(fake.pathCalls, 0);
-  assert.equal(fake.logs.at(-1)?.body.level, "error");
+  assert.deepEqual(fake.logs, []);
 });
 
-test("path API failure leaves the plugin inert and logs the failure", async () => {
-  const fake = createClient({ pathError: new Error("path unavailable") });
-
-  assert.deepEqual(await plugin({ client: fake.client }), {});
-  assert.equal(fake.pathCalls, 1);
-  assert.equal(fake.logs.at(-1)?.body.level, "error");
-  assert.match(fake.logs.at(-1)?.body.message ?? "", /inactive/);
-});
-
-test("hierarchy failure leaves the plugin inert and logs the failure", async () => {
-  const base = await mkdtemp(join(tmpdir(), "foa-phase-c-missing-"));
+test("a throwing client.path.get cannot block startup because startup never calls it", async () => {
+  const fixture = await createPresetConfig();
   try {
-    const fake = createClient({ config: join(base, "config") });
+    await withXdgConfig(fixture.xdgConfigHome, async () => {
+      const fake = createClient();
+      const hooks = await plugin({ client: fake.client });
 
-    assert.deepEqual(await plugin({ client: fake.client }), {});
-    assert.equal(fake.logs.at(-1)?.body.level, "error");
-    assert.match(fake.logs.at(-1)?.body.message ?? "", /inactive/);
+      assert.equal(typeof hooks.config, "function");
+      assert.equal(fake.pathCalls, 0);
+    });
+  } finally {
+    await rm(fixture.base, { recursive: true, force: true });
+  }
+});
+
+test("hierarchy failure rejects startup without SDK logging re-entry", async () => {
+  const base = await mkdtemp(join(tmpdir(), "foa-missing-"));
+  try {
+    const fake = createClient();
+    await withXdgConfig(join(base, "xdg"), async () => {
+      await assert.rejects(() => plugin({ client: fake.client }), /Root Agent directory does not exist/);
+    });
+    assert.equal(fake.pathCalls, 0);
+    assert.deepEqual(fake.logs, []);
   } finally {
     await rm(base, { recursive: true, force: true });
   }
-});
-
-test("logging failure cannot make an inactive plugin fail open or reject", async () => {
-  const fake = createClient({
-    pathError: new Error("path unavailable"),
-    logError: new Error("log unavailable"),
-  });
-
-  assert.deepEqual(await plugin({ client: fake.client }), {});
-  assert.equal(fake.pathCalls, 1);
 });
 
 test("exports the minimal typed error helper", () => {
@@ -172,79 +177,84 @@ test("keeps the production dependency surface minimal", () => {
 test("parallel policy exposes gated resource hooks and releases before nested Task inference", async () => {
   const fixture = await createPresetConfig();
   try {
-    const fake = createClient({ config: fixture.config });
-    const hooks = await plugin(
-      { client: fake.client },
-      { parallel: { default: 1 } },
-    );
+    await withXdgConfig(fixture.xdgConfigHome, async () => {
+      const fake = createClient();
+      const hooks = await plugin(
+        { client: fake.client },
+        { parallel: { default: 1 } },
+      );
 
-    assert.deepEqual(Object.keys(hooks), [
-      "config",
-      "chat.params",
-      "tool.execute.before",
-      "event",
-      "dispose",
-    ]);
+      assert.deepEqual(Object.keys(hooks), [
+        "config",
+        "chat.params",
+        "tool.execute.before",
+        "event",
+        "dispose",
+      ]);
+      assert.equal(fake.pathCalls, 0);
 
-    const model = { id: "gpt-5.6-sol", providerID: "openai" };
-    const beforeActivation = hooks["chat.params"](
-      { sessionID: "before", agent: "orchestrator", model, provider: {}, message: {} },
-      {},
-    );
-    await beforeActivation;
+      const model = { id: "gpt-5.6-sol", providerID: "openai" };
+      const beforeActivation = hooks["chat.params"](
+        { sessionID: "before", agent: "orchestrator", model, provider: {}, message: {} },
+        {},
+      );
+      await beforeActivation;
 
-    const config = {};
-    await hooks.config(config);
+      const config = {};
+      await hooks.config(config);
 
-    await hooks["chat.params"](
-      { sessionID: "parent", agent: "orchestrator", model, provider: {}, message: {} },
-      {},
-    );
-    const child = hooks["chat.params"](
-      { sessionID: "child", agent: "orchestrator", model, provider: {}, message: {} },
-      {},
-    );
-    let childSettled = false;
-    void child.then(() => {
-      childSettled = true;
+      await hooks["chat.params"](
+        { sessionID: "parent", agent: "orchestrator", model, provider: {}, message: {} },
+        {},
+      );
+      const child = hooks["chat.params"](
+        { sessionID: "child", agent: "orchestrator", model, provider: {}, message: {} },
+        {},
+      );
+      let childSettled = false;
+      void child.then(() => {
+        childSettled = true;
+      });
+      await new Promise((resolve) => setImmediate(resolve));
+      assert.equal(childSettled, false);
+
+      await hooks["tool.execute.before"](
+        { tool: "task", sessionID: "parent", callID: "task-call" },
+        { args: {} },
+      );
+      await child;
+      await hooks.event({ event: { type: "session.idle", properties: { sessionID: "child" } } });
+      await hooks.dispose();
     });
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(childSettled, false);
-
-    await hooks["tool.execute.before"](
-      { tool: "task", sessionID: "parent", callID: "task-call" },
-      { args: {} },
-    );
-    await child;
-    await hooks.event({ event: { type: "session.idle", properties: { sessionID: "child" } } });
-    await hooks.dispose();
   } finally {
     await rm(fixture.base, { recursive: true, force: true });
   }
 });
 
-test("Phase F collision keeps Phase H resource hooks inactive", async () => {
+test("config collision keeps parallel resource hooks inactive", async () => {
   const fixture = await createPresetConfig();
   try {
-    const fake = createClient({ config: fixture.config });
-    const hooks = await plugin(
-      { client: fake.client },
-      { parallel: { default: 1 } },
-    );
+    await withXdgConfig(fixture.xdgConfigHome, async () => {
+      const fake = createClient();
+      const hooks = await plugin(
+        { client: fake.client },
+        { parallel: { default: 1 } },
+      );
 
-    const config = { agent: { orchestrator: { prompt: "owned" } } };
-    await hooks.config(config);
+      const config = { agent: { orchestrator: { prompt: "owned" } } };
+      await assert.rejects(() => hooks.config(config), /already exists|collision/i);
 
-    const model = { id: "gpt-5.6-sol", providerID: "openai" };
-    await hooks["chat.params"](
-      { sessionID: "one", agent: "orchestrator", model, provider: {}, message: {} },
-      {},
-    );
-    await hooks["chat.params"](
-      { sessionID: "two", agent: "orchestrator", model, provider: {}, message: {} },
-      {},
-    );
-    await hooks.dispose();
+      const model = { id: "gpt-5.6-sol", providerID: "openai" };
+      await hooks["chat.params"](
+        { sessionID: "one", agent: "orchestrator", model, provider: {}, message: {} },
+        {},
+      );
+      await hooks["chat.params"](
+        { sessionID: "two", agent: "orchestrator", model, provider: {}, message: {} },
+        {},
+      );
+      await hooks.dispose();
+    });
   } finally {
     await rm(fixture.base, { recursive: true, force: true });
   }

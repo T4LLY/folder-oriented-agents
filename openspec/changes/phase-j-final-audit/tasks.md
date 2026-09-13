@@ -9,7 +9,7 @@
 - [x] 2.1 Enforce unversioned production dependency `@opencode-ai/plugin@*` in manifest and lockfile root specifier.
 - [x] 2.2 Count production nonblank LOC and fail above the canonical 1,200-line hard ceiling.
 - [x] 2.3 Reject private OpenCode imports from production source.
-- [x] 2.4 Reject strong legacy runtime, dynamic hierarchy injection, hot reload, and self-derived config-path markers.
+- [x] 2.4 Reject strong legacy runtime, dynamic hierarchy injection, hot reload, startup `client.path.get()`, and config-path derivation outside `src/config/preset.ts`.
 - [x] 2.5 Keep all final audit logic outside the production plugin runtime.
 
 ## 3. Platform And Stability Regression Gate

@@ -25,7 +25,7 @@ async function logOpenCode(
       },
     });
   } catch {
-    // Logging is best-effort. A log transport failure must not activate or crash FOA.
+    // Runtime-only logging is best-effort. Startup must not call back into the instance SDK.
   }
 }
 
@@ -35,61 +35,31 @@ function errorMessage(error: unknown): string {
 
 const FolderOrientedAgentsPlugin: Plugin = async (input, rawOptions) => {
   let active = false;
+  const options = parsePluginOptions(rawOptions);
+  const paths = getPresetPaths(options.preset);
+  const hierarchy = await loadHierarchy(paths.orchestratorRoot);
+  const compiledHierarchy = compileHierarchyPrompts(hierarchy);
+  const resourceHooks =
+    options.parallel === undefined
+      ? {}
+      : createResourceHooks({
+          parallel: options.parallel,
+          agentIDs: new Set(compiledHierarchy.agents.keys()),
+          isActive: () => active,
+          onInvariantError: (error) =>
+            logOpenCode(input.client, "error", "FOA inference limiter invariant failure", {
+              error: errorMessage(error),
+            }),
+        });
 
-  try {
-    const options = parsePluginOptions(rawOptions);
-    const paths = await getPresetPaths(input.client, options.preset);
-    const hierarchy = await loadHierarchy(paths.orchestratorRoot);
-    const compiledHierarchy = compileHierarchyPrompts(hierarchy);
-    const resourceHooks =
-      options.parallel === undefined
-        ? {}
-        : createResourceHooks({
-            parallel: options.parallel,
-            agentIDs: new Set(compiledHierarchy.agents.keys()),
-            isActive: () => active,
-            onInvariantError: (error) =>
-              logOpenCode(input.client, "error", "FOA inference limiter invariant failure", {
-                error: errorMessage(error),
-              }),
-          });
-
-    await logOpenCode(input.client, "debug", "FOA startup preflight ready", {
-      preset: options.preset,
-      presetRoot: paths.presetRoot,
-      parallelConfigured: options.parallel !== undefined,
-      agentCount: compiledHierarchy.agents.size,
-      maxDepth: compiledHierarchy.maxDepth,
-    });
-
-    return {
-      config: async (config) => {
-        active = false;
-        try {
-          installOpenCodeConfig(config, compiledHierarchy);
-          active = true;
-          await logOpenCode(input.client, "info", "FOA activation completed", {
-            preset: options.preset,
-            agentCount: compiledHierarchy.agents.size,
-            maxDepth: compiledHierarchy.maxDepth,
-          });
-        } catch (error) {
-          active = false;
-          await logOpenCode(input.client, "error", "FOA config preflight failed; plugin remains inactive", {
-            error: errorMessage(error),
-          });
-        }
-      },
-      ...resourceHooks,
-    };
-  } catch (error) {
-    active = false;
-    await logOpenCode(input.client, "error", "FOA startup preflight failed; plugin remains inactive", {
-      error: errorMessage(error),
-    });
-  }
-
-  return {};
+  return {
+    config: async (config) => {
+      active = false;
+      installOpenCodeConfig(config, compiledHierarchy);
+      active = true;
+    },
+    ...resourceHooks,
+  };
 };
 
 export default FolderOrientedAgentsPlugin;

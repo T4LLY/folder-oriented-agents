@@ -3,7 +3,11 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 
 import { parsePluginOptions, parsePreset } from "../dist/config/options.js";
-import { getPresetPaths, resolvePresetPaths } from "../dist/config/preset.js";
+import {
+  getPresetPaths,
+  resolveOpenCodeConfigPath,
+  resolvePresetPaths,
+} from "../dist/config/preset.js";
 
 function expectInvalidOptions(options, pattern) {
   assert.throws(() => parsePluginOptions(options), pattern);
@@ -118,41 +122,34 @@ test("derives all FOA paths only from the OpenCode config path", () => {
   });
 });
 
-test("uses client.path.get as the only OpenCode config path source", async () => {
-  const calls = [];
-  const client = {
-    path: {
-      async get(options) {
-        calls.push(options);
-        return {
-          data: {
-            state: "/state",
-            config: "/reported/config",
-            worktree: "/reported/worktree",
-            directory: "/reported/directory",
-          },
-          request: {},
-          response: {},
-        };
-      },
-    },
+test("mirrors OpenCode Global.Path.config from XDG_CONFIG_HOME without SDK calls", () => {
+  const environment = {
+    XDG_CONFIG_HOME: resolve("tmp", "xdg-config"),
+    OPENCODE_CONFIG_DIR: resolve("tmp", "custom-config"),
   };
+  const expected = resolve(environment.XDG_CONFIG_HOME, "opencode");
 
-  const oldXdg = process.env.XDG_CONFIG_HOME;
-  const oldHome = process.env.HOME;
-  process.env.XDG_CONFIG_HOME = "/must/not/be/used/xdg";
-  process.env.HOME = "/must/not/be/used/home";
-  try {
-    const paths = await getPresetPaths(client, "default");
-    assert.equal(paths.openCodeConfig, "/reported/config");
-    assert.equal(paths.presetRoot, resolve("/reported/config", "folder-oriented-agents", "presets", "default"));
-    assert.deepEqual(calls, [{ throwOnError: true }]);
-  } finally {
-    if (oldXdg === undefined) delete process.env.XDG_CONFIG_HOME;
-    else process.env.XDG_CONFIG_HOME = oldXdg;
-    if (oldHome === undefined) delete process.env.HOME;
-    else process.env.HOME = oldHome;
-  }
+  assert.equal(resolveOpenCodeConfigPath(environment, resolve("tmp", "home")), expected);
+  assert.equal(getPresetPaths("default", environment, resolve("tmp", "home")).openCodeConfig, expected);
+});
+
+test("falls back exactly to home/.config/opencode when XDG_CONFIG_HOME is absent or empty", () => {
+  const home = resolve("tmp", "home");
+  const expected = resolve(home, ".config", "opencode");
+
+  assert.equal(resolveOpenCodeConfigPath({}, home), expected);
+  assert.equal(resolveOpenCodeConfigPath({ XDG_CONFIG_HOME: "" }, home), expected);
+});
+
+test("OPENCODE_CONFIG_DIR does not replace OpenCode Global.Path.config", () => {
+  const home = resolve("tmp", "home");
+  const environment = { OPENCODE_CONFIG_DIR: resolve("tmp", "custom-config") };
+
+  assert.equal(resolveOpenCodeConfigPath(environment, home), resolve(home, ".config", "opencode"));
+});
+
+test("fails when neither XDG config home nor a home directory is available", () => {
+  assert.throws(() => resolveOpenCodeConfigPath({}, ""), /cannot be resolved/);
 });
 
 test(
@@ -166,24 +163,3 @@ test(
     );
   },
 );
-
-test("fails when the OpenCode path API does not provide a config path", async () => {
-  const client = {
-    path: {
-      async get() {
-        return {
-          data: {
-            state: "/state",
-            config: "",
-            worktree: "/worktree",
-            directory: "/directory",
-          },
-          request: {},
-          response: {},
-        };
-      },
-    },
-  };
-
-  await assert.rejects(() => getPresetPaths(client, "default"), /path API/);
-});

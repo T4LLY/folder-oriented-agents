@@ -5,7 +5,7 @@ Version 3 is feature-complete after Phase I. Phase J turns the canonical Definit
 ## What Changes
 
 - Archive Phase I and sync the enduring `cutover-boundary` capability spec.
-- Add a final audit script that enforces the version-agnostic production dependency contract, ~1,200 nonblank LOC hard ceiling, forbidden runtime/dynamic-injection markers, hot-reload absence, XDG/homedir path absence, and public OpenCode import boundary.
+- Add a final audit script that enforces the version-agnostic production dependency contract, ~1,200 nonblank LOC hard ceiling, forbidden runtime/dynamic-injection markers, hot-reload absence, startup SDK re-entry absence, config-path resolution confinement, and public OpenCode import boundary.
 - Add a Windows-only regression test for preserving an absolute drive-qualified OpenCode config path.
 - Keep the existing symlink/junction rejection and prompt byte-stability tests in the full validation gate.
 - Keep the real OpenCode source verifier as the version-agnostic host contract check; no FOA Task simulator is introduced.

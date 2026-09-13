@@ -35,20 +35,27 @@ When `parallel` is present, FOA MUST require a positive safe-integer global `def
 - **WHEN** Phase B parses the options
 - **THEN** startup preflight fails closed
 
-### Requirement: OpenCode Owns Config Path Discovery
-FOA MUST obtain the OpenCode config path through the public `PluginInput.client.path.get()` SDK surface and MUST NOT compute a fallback from XDG, home-directory, cwd, git-root, or worktree discovery.
+### Requirement: OpenCode Global Config Path Resolution Is Startup-Safe
+FOA MUST resolve the global OpenCode config root without calling instance-scoped SDK routes during plugin factory or initial `config` hook execution. Until `PluginInput` exposes that root synchronously, FOA MUST mirror OpenCode `Global.Path.config` in one audited module only: `XDG_CONFIG_HOME` when non-empty, otherwise `homedir()/.config`, followed by `opencode`. FOA MUST NOT derive this path from cwd, git-root, worktree, or project ancestry, and MUST NOT treat `OPENCODE_CONFIG_DIR` as a replacement for `Global.Path.config`.
 
-#### Scenario: SDK reports a config path
-- **GIVEN** `client.path.get()` returns a `Path` whose `config` is `/reported/config`
+#### Scenario: XDG config home is available
+- **GIVEN** `XDG_CONFIG_HOME` is `/reported/config-home`
 - **WHEN** Phase B resolves FOA paths for preset `default`
-- **THEN** the presets root is derived from `/reported/config/folder-oriented-agents/presets`
-- **AND** environment config-directory values do not affect the result
+- **THEN** the OpenCode global config root is `/reported/config-home/opencode`
+- **AND** the presets root is derived from `/reported/config-home/opencode/folder-oriented-agents/presets`
+- **AND** no `client.path.get()` call occurs
 
-#### Scenario: SDK path discovery fails
-- **GIVEN** `client.path.get()` fails or does not provide a usable config path
-- **WHEN** Phase B startup preflight runs
-- **THEN** FOA remains inert
-- **AND** FOA does not attempt an XDG/home-directory fallback
+#### Scenario: XDG config home is unavailable
+- **GIVEN** `XDG_CONFIG_HOME` is absent or empty
+- **AND** `homedir()` is `/home/user`
+- **WHEN** Phase B resolves FOA paths
+- **THEN** the OpenCode global config root is `/home/user/.config/opencode`
+- **AND** no instance-scoped SDK fallback is attempted
+
+#### Scenario: OpenCode exposes an additional config directory
+- **GIVEN** `OPENCODE_CONFIG_DIR` is set
+- **WHEN** Phase B resolves the FOA global preset root
+- **THEN** that value does not replace OpenCode `Global.Path.config`
 
 ### Requirement: Phase B Does Not Load the Hierarchy
 Phase B MUST stop after validated option/path preflight and MUST NOT read the preset filesystem, compile Agent prompts, mutate OpenCode Agent config, or register runtime resource hooks.

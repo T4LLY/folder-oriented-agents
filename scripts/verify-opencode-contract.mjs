@@ -34,6 +34,7 @@ try {
   const task = await read(sourceRoot, "packages/opencode/src/tool/task.ts");
   const registry = await read(sourceRoot, "packages/opencode/src/tool/registry.ts");
   const agent = await read(sourceRoot, "packages/opencode/src/agent/agent.ts");
+  const globalPaths = await read(sourceRoot, "packages/core/src/global.ts");
   const pluginTypes = await read(sourceRoot, "packages/plugin/src/index.ts");
   const request = await read(sourceRoot, "packages/opencode/src/session/llm/request.ts");
   const prompt = await read(sourceRoot, "packages/opencode/src/session/prompt.ts");
@@ -75,6 +76,17 @@ try {
     ["permission application", /Permission\.fromConfig\(value\.permission\s*\?\?\s*\{\}\)/],
   ];
 
+  const globalPathChecks = [
+    ["OpenCode application directory name", /const app = ["']opencode["']/],
+    ["XDG-based global config root", /const config = path\.join\(xdgConfig!, app\)/],
+  ];
+
+  const pluginInputChecks = [
+    ["PluginInput client", /export type PluginInput = \{[\s\S]*client:/],
+    ["PluginInput directory", /export type PluginInput = \{[\s\S]*directory:\s*string/],
+    ["PluginInput worktree", /export type PluginInput = \{[\s\S]*worktree:\s*string/],
+  ];
+
   const inferenceHookChecks = [
     ["plugin dispose hook", /dispose\?:\s*\(\)\s*=>\s*Promise<void>/],
     ["plugin event hook", /event\?:\s*\(input:\s*\{\s*event:\s*Event\s*\}\)\s*=>\s*Promise<void>/],
@@ -101,6 +113,10 @@ try {
   for (const [description, pattern] of taskChecks) assertMatch("task.ts", task, description, pattern);
   for (const [description, pattern] of registryChecks) assertMatch("registry.ts", registry, description, pattern);
   for (const [description, pattern] of agentChecks) assertMatch("agent.ts", agent, description, pattern);
+  for (const [description, pattern] of globalPathChecks)
+    assertMatch("packages/core/src/global.ts", globalPaths, description, pattern);
+  for (const [description, pattern] of pluginInputChecks)
+    assertMatch("packages/plugin/src/index.ts", pluginTypes, description, pattern);
   for (const [description, pattern] of inferenceHookChecks)
     assertMatch("packages/plugin/src/index.ts", pluginTypes, description, pattern);
   for (const [description, pattern] of requestChecks) assertMatch("request.ts", request, description, pattern);
@@ -108,7 +124,7 @@ try {
   for (const [description, pattern] of eventChecks)
     assertMatch("packages/sdk/js/src/gen/types.gen.ts", sdkTypes, description, pattern);
 
-  console.log("OpenCode standard Task + inference hook contract: PASS");
+  console.log("OpenCode standard Task + inference hook + global config path contract: PASS");
   console.log(`Verified OpenCode source version: ${detectedVersion}`);
   console.log(`Verified source root: ${resolve(sourceRoot)}`);
 } catch (error) {

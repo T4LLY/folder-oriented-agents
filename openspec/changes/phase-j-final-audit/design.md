@@ -16,6 +16,10 @@ The final audit requires the only production dependency, and the lockfile root d
 
 Production source may import the public `@opencode-ai/plugin` package. Private/core source paths, other OpenCode packages, repository aliases, and package internals are rejected by the final audit.
 
+### Keep startup config-path resolution synchronous
+
+The current public `PluginInput` does not expose the global config root as a synchronous field, while `client.path.get()` re-enters an instance-scoped route during the same instance initialization that is waiting for the plugin to finish. `src/config/preset.ts` therefore mirrors only OpenCode `Global.Path.config` (`XDG_CONFIG_HOME` or `homedir()/.config`, then `opencode`). The final audit confines this exception to that module and rejects startup `client.path.get()` so the plugin cannot regress to the load deadlock.
+
 ### Reuse behavioral tests instead of duplicating them in the audit script
 
 Windows path behavior, symlink/junction rejection, prompt byte stability, atomic config behavior, Task boundary behavior, and limiter behavior stay as executable tests. The final audit script covers repository-level invariants that unit tests do not naturally express.

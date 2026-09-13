@@ -18,8 +18,7 @@ const forbiddenSourcePatterns = [
   ["dynamic Available Children block", /Available Children/],
   ["FOA resource-policy.json", /resource-policy\.json/],
   ["FOA runtime config.json", /(?:^|["'`/\\])config\.json(?:["'`]|$)/m],
-  ["XDG config path recreation", /XDG_CONFIG_HOME/],
-  ["homedir config path recreation", /\bhomedir\s*\(/],
+  ["startup client.path.get", /\bclient\.path\.get\s*\(/],
   ["filesystem hot reload", /\bwatchFile\s*\(|\bwatch\s*\(/],
   ["chokidar hot reload", /\bchokidar\b/],
 ];
@@ -66,6 +65,16 @@ for (const file of sourceFiles) {
   for (const [description, pattern] of forbiddenSourcePatterns) {
     if (pattern.test(source)) {
       violations.push(`${description} exists in ${relative(root, file)}`);
+    }
+  }
+
+  const sourcePath = relative(root, file).replaceAll("\\", "/");
+  if (sourcePath !== "src/config/preset.ts") {
+    if (/XDG_CONFIG_HOME/.test(source)) {
+      violations.push(`XDG config path resolution exists outside src/config/preset.ts in ${sourcePath}`);
+    }
+    if (/\bhomedir\s*\(/.test(source)) {
+      violations.push(`homedir config path resolution exists outside src/config/preset.ts in ${sourcePath}`);
     }
   }
 
