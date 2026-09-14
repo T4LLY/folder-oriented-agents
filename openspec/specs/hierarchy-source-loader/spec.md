@@ -33,12 +33,31 @@ FOA MUST use each non-root folder basename as its exact Agent ID, MUST require `
 - **THEN** loading fails closed with a duplicate Agent ID error
 
 ### Requirement: Required Agent Files Are Ordinary Files
-FOA MUST require root `agent.md` and `settings.json`, MUST require non-root `agent.md`, `description.md`, `parent.md`, and `settings.json`, and MUST reject missing, symlinked, or non-regular required paths.
+FOA MUST require root `agent.md` and at least one Agent settings file, MUST require non-root `agent.md`, `description.md`, `parent.md`, and at least one Agent settings file, and MUST reject missing, symlinked, or non-regular required paths. The settings file MUST be `settings.jsonc` when that file exists and MUST otherwise be `settings.json`.
 
 #### Scenario: Non-root description is missing
 - **GIVEN** a child Agent directory without `description.md`
 - **WHEN** Phase C loads the hierarchy
 - **THEN** loading fails closed
+
+#### Scenario: Both settings formats exist
+- **GIVEN** an Agent directory containing both `settings.jsonc` and `settings.json`
+- **WHEN** Phase C loads the hierarchy
+- **THEN** `settings.jsonc` is the only settings source read
+- **AND** FOA does not merge or fall back to `settings.json`
+
+### Requirement: Settings Syntax Follows The Selected Extension
+FOA MUST parse `settings.json` as strict JSON and MUST parse `settings.jsonc` as JSON with line comments, block comments, and trailing commas. JSONC normalization MUST be implemented without adding a production dependency, and the normalized value MUST still be parsed by the platform JSON parser.
+
+#### Scenario: JSONC contains comments and trailing commas
+- **GIVEN** an Agent `settings.jsonc` containing comments and trailing commas
+- **WHEN** Phase C loads the hierarchy
+- **THEN** the settings are parsed and validated normally
+
+#### Scenario: Strict JSON contains JSONC-only syntax
+- **GIVEN** an Agent `settings.json` containing a comment or trailing comma
+- **WHEN** Phase C loads the hierarchy
+- **THEN** loading fails closed as invalid JSON
 
 ### Requirement: Required Markdown Is Non-Empty But Not Yet Canonicalized
 FOA MUST reject required Markdown whose content is whitespace-only and MUST otherwise preserve the UTF-8 source string unchanged during Phase C.
@@ -57,18 +76,18 @@ FOA MUST reject Agent directory symlinks/junctions detected through Node filesys
 - **THEN** loading fails closed
 
 ### Requirement: Settings Use The Hook-Safe Contract Envelope
-FOA MUST accept only `model`, `variant`, `temperature`, `top_p`, `mode`, `hidden`, `color`, `steps`, `options`, and `permission` in `settings.json`, MUST allow `{}`, and MUST validate only the canonical contract-known basic shapes.
+FOA MUST accept only `model`, `variant`, `temperature`, `top_p`, `mode`, `hidden`, `color`, `steps`, `options`, and `permission` in the selected Agent settings file, MUST allow `{}`, and MUST validate only the canonical contract-known basic shapes.
 
 #### Scenario: Unknown or deprecated settings field is present
-- **GIVEN** `settings.json` containing `prompt`, `tools`, `maxSteps`, `skills`, `mcps`, or another unknown top-level field
+- **GIVEN** the selected Agent settings file contains `prompt`, `tools`, `maxSteps`, `skills`, `mcps`, or another unknown top-level field
 - **WHEN** Phase C validates settings
 - **THEN** loading fails closed
 
 ### Requirement: Task Permission Is Reserved For Topology
-FOA MUST reject an explicit `permission.task` in `settings.json` while allowing other contract-compatible OpenCode permission action/rule structures.
+FOA MUST reject an explicit `permission.task` in the selected Agent settings file while allowing other contract-compatible OpenCode permission action/rule structures.
 
 #### Scenario: Agent settings attempt to allow a task target
-- **GIVEN** `settings.json` containing `permission.task`
+- **GIVEN** the selected Agent settings file contains `permission.task`
 - **WHEN** Phase C validates settings
 - **THEN** loading fails closed
 

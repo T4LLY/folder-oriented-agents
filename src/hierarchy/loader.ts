@@ -2,6 +2,7 @@ import type { Dirent } from "node:fs";
 import { lstat, readFile, readdir } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 
+import { parseJsonc } from "../config/jsonc.js";
 import { parseAgentSettings } from "../config/settings.js";
 import { FolderOrientedAgentsError } from "../errors.js";
 import { reconcileHierarchyOrder } from "./order.js";
@@ -48,20 +49,38 @@ function requireNonEmptyMarkdown(text: string, path: string): string {
   return text;
 }
 
-function parseSettingsJson(text: string, path: string): AgentSource["settings"] {
+function isNotFound(cause: unknown): boolean {
+  return cause instanceof Error && (cause as NodeJS.ErrnoException).code === "ENOENT";
+}
+
+async function readSettingsFile(directory: string): Promise<readonly [string, string, boolean]> {
+  for (const [filename, jsonc] of [["settings.jsonc", true], ["settings.json", false]] as const) {
+    const path = join(directory, filename);
+    try {
+      await lstat(path);
+    } catch (cause) {
+      if (isNotFound(cause)) continue;
+      fail(`Required Agent settings file could not be inspected: ${path}`, cause);
+    }
+    return [await readRequiredFile(directory, filename), path, jsonc] as const;
+  }
+  fail(
+    `Required Agent settings file is missing: ${join(directory, "settings.jsonc")} or ${join(directory, "settings.json")}`,
+  );
+}
+
+function parseSettings(text: string, path: string, jsonc: boolean): AgentSource["settings"] {
   let value: unknown;
   try {
-    value = JSON.parse(text) as unknown;
+    value = jsonc ? parseJsonc(text) : (JSON.parse(text) as unknown);
   } catch (cause) {
-    fail(`Invalid JSON in Agent settings: ${path}`, cause);
+    fail(`Invalid ${jsonc ? "JSONC" : "JSON"} in Agent settings: ${path}`, cause);
   }
 
   try {
     return parseAgentSettings(value);
   } catch (cause) {
-    if (cause instanceof FolderOrientedAgentsError) {
-      fail(`${cause.message} (${path})`, cause);
-    }
+    if (cause instanceof FolderOrientedAgentsError) fail(`${cause.message} (${path})`, cause);
     throw cause;
   }
 }
@@ -104,9 +123,9 @@ export async function loadHierarchy(orchestratorRoot: string): Promise<Hierarchy
     if (parentId !== undefined) await requireOrdinaryDirectory(directory, `Agent directory ${id}`);
 
     const agentPath = join(directory, "agent.md");
-    const settingsPath = join(directory, "settings.json");
     const agentPrompt = requireNonEmptyMarkdown(await readRequiredFile(directory, "agent.md"), agentPath);
-    const settings = parseSettingsJson(await readRequiredFile(directory, "settings.json"), settingsPath);
+    const [settingsText, settingsPath, settingsJsonc] = await readSettingsFile(directory);
+    const settings = parseSettings(settingsText, settingsPath, settingsJsonc);
 
     let description: string | undefined;
     let parentPrompt: string | undefined;

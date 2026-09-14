@@ -10,7 +10,7 @@ FOA MUST compile each Phase E Agent into an OpenCode Agent config entry that pre
 - **AND** the child mode is `subagent`
 
 ### Requirement: Task Permission Is Generated From Direct Children Only
-FOA MUST generate `permission.task` from filesystem topology as deny-all plus allow rules for the Agent's direct children, MUST preserve non-task settings permission, and MUST NOT allow `settings.json` to override the generated task rule.
+FOA MUST generate `permission.task` from filesystem topology as deny-all plus allow rules for the Agent's direct children, MUST preserve non-task settings permission, and MUST NOT allow the selected Agent settings file to override the generated task rule.
 
 #### Scenario: Parent has one child and one grandchild
 - **GIVEN** `orchestrator -> explorer -> tracer`
@@ -23,7 +23,7 @@ FOA MUST generate `permission.task` from filesystem topology as deny-all plus al
 When validated Agent permission is one OpenCode action string, FOA MUST preserve its semantics as a wildcard permission entry before adding generated `permission.task`, and MUST NOT recreate unrelated OpenCode normalizer behavior.
 
 #### Scenario: Agent permission is deny
-- **GIVEN** `settings.json` contains `permission: "deny"`
+- **GIVEN** the selected Agent settings file contains `permission: "deny"`
 - **WHEN** Phase F compiles the Agent permission
 - **THEN** the resulting permission contains `"*": "deny"`
 - **AND** it also contains the topology-generated `task` rule

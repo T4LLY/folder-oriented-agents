@@ -21,6 +21,13 @@ FOA production TypeScript MUST remain at or below 1,200 nonblank lines without r
 - **WHEN** the final audit counts nonblank `src/**/*.ts` lines
 - **THEN** the audit fails and reports the measured count
 
+### Requirement: Built Plugin Remains Self-Contained At Runtime
+The compiled FOA JavaScript MUST use only relative module imports and Node built-in runtime imports, so OpenCode local-plugin loading does not depend on resolving an additional third-party package from the FOA repository.
+
+#### Scenario: Full repository validation runs
+- **WHEN** the built `dist/**/*.js` files are inspected by the Node test suite
+- **THEN** no third-party bare runtime import is present
+
 ### Requirement: Platform And Prompt Regressions Remain Executable Tests
 The final validation gate MUST include Windows config-path behavior, symlink/junction safety, and prompt byte-stability tests rather than replacing them with documentation-only assertions.
 

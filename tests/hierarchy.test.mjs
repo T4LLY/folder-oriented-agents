@@ -67,6 +67,50 @@ test("loads root-only hierarchy as immutable compile input", async () => {
   });
 });
 
+
+test("loads settings.jsonc with comments and trailing commas", async () => {
+  await withFixture(async ({ paths }) => {
+    await rm(join(paths.orchestratorRoot, "settings.json"));
+    await writeFile(
+      join(paths.orchestratorRoot, "settings.jsonc"),
+      `{
+  // JSONC settings
+  "mode": "all",
+  "options": {
+    "endpoint": "https://example.com/a//b",
+  },
+}
+`,
+      "utf8",
+    );
+
+    const hierarchy = await loadHierarchy(paths.orchestratorRoot);
+    assert.equal(hierarchy.root.settings.mode, "all");
+    assert.deepEqual(hierarchy.root.settings.options, { endpoint: "https://example.com/a//b" });
+  });
+});
+
+test("prefers settings.jsonc over settings.json without merging or fallback", async () => {
+  await withFixture(async ({ paths }) => {
+    await writeFile(join(paths.orchestratorRoot, "settings.json"), `{"mode":"primary","temperature":0.2}\n`, "utf8");
+    await writeFile(join(paths.orchestratorRoot, "settings.jsonc"), `{"mode":"subagent",}\n`, "utf8");
+
+    const hierarchy = await loadHierarchy(paths.orchestratorRoot);
+    assert.equal(hierarchy.root.settings.mode, "subagent");
+    assert.equal(hierarchy.root.settings.temperature, undefined);
+
+    await writeFile(join(paths.orchestratorRoot, "settings.jsonc"), '{"mode":', "utf8");
+    await assert.rejects(() => loadHierarchy(paths.orchestratorRoot), /Invalid JSONC in Agent settings/);
+  });
+});
+
+test("keeps settings.json strict", async () => {
+  await withFixture(async ({ paths }) => {
+    await writeFile(join(paths.orchestratorRoot, "settings.json"), `{\n  // forbidden in strict JSON\n  \"mode\": \"all\",\n}\n`, "utf8");
+    await assert.rejects(() => loadHierarchy(paths.orchestratorRoot), /Invalid JSON in Agent settings/);
+  });
+});
+
 test("ignores root description.md and parent.md as specified", async () => {
   await withFixture(async ({ paths }) => {
     await writeFile(join(paths.orchestratorRoot, "description.md"), "unused root description\n", "utf8");

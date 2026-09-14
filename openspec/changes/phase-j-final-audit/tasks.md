@@ -12,17 +12,24 @@
 - [x] 2.4 Reject strong legacy runtime, dynamic hierarchy injection, hot reload, startup `client.path.get()`, and config-path derivation outside `src/config/preset.ts`.
 - [x] 2.5 Keep all final audit logic outside the production plugin runtime.
 
-## 3. Platform And Stability Regression Gate
+## 3. Agent Settings JSONC Compatibility
 
-- [x] 3.1 Add a Windows-only absolute-drive config path regression test.
-- [x] 3.2 Retain symlink/junction rejection tests in the full test suite.
-- [x] 3.3 Retain prompt byte-stability tests in the full test suite.
-- [x] 3.4 Retain cutover, config atomicity, standard Task boundary, and limiter regression tests.
+- [x] 3.1 Resolve `settings.jsonc` before `settings.json` without merge or fallback.
+- [x] 3.2 Keep `settings.json` strict and allow comments/trailing commas only in `settings.jsonc`.
+- [x] 3.3 Keep JSONC support self-contained with no added production dependency.
+- [x] 3.4 Cover JSONC string/comment boundaries, precedence, invalid preferred JSONC, and strict JSON regressions.
 
-## 4. Verification
+## 4. Platform And Stability Regression Gate
 
-- [x] 4.1 Run TypeScript typechecking, Node tests, cutover audit, and final audit.
-- [x] 4.2 Confirm production LOC is below the hard ceiling.
-- [x] 4.3 Confirm production dependency surface is exactly the unversioned public OpenCode plugin.
-- [ ] 4.4 Run `npm run contract:opencode -- <OpenCode-source-root>` against a real checkout.
-- [ ] 4.5 Verify `openspec validate phase-j-final-audit --strict` in an environment with the OpenSpec CLI.
+- [x] 4.1 Add a Windows-only absolute-drive config path regression test.
+- [x] 4.2 Retain symlink/junction rejection tests in the full test suite.
+- [x] 4.3 Retain prompt byte-stability tests in the full test suite.
+- [x] 4.4 Retain cutover, config atomicity, standard Task boundary, and limiter regression tests.
+
+## 5. Verification
+
+- [x] 5.1 Run TypeScript typechecking, Node tests, cutover audit, and final audit.
+- [x] 5.2 Confirm production LOC is below the hard ceiling.
+- [x] 5.3 Confirm production dependency surface is exactly the unversioned public OpenCode plugin.
+- [ ] 5.4 Run `npm run contract:opencode -- <OpenCode-source-root>` against a real checkout.
+- [ ] 5.5 Verify `openspec validate phase-j-final-audit --strict` in an environment with the OpenSpec CLI.

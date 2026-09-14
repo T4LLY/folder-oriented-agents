@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -172,6 +172,29 @@ test("keeps the production dependency surface minimal", () => {
     "@opencode-ai/plugin": "*",
   });
   assert.equal("p-queue" in packageJson.dependencies, false);
+});
+
+test("built plugin has no third-party runtime imports", () => {
+  const files = [];
+  const collect = (directory) => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) collect(path);
+      else if (entry.isFile() && entry.name.endsWith(".js")) files.push(path);
+    }
+  };
+  collect("dist");
+
+  const thirdParty = [];
+  const importPattern = /(?:from\s+|import\s*\()\s*["']([^"']+)["']/g;
+  for (const file of files) {
+    const source = readFileSync(file, "utf8");
+    for (const match of source.matchAll(importPattern)) {
+      const specifier = match[1];
+      if (!specifier.startsWith(".") && !specifier.startsWith("node:")) thirdParty.push([file, specifier]);
+    }
+  }
+  assert.deepEqual(thirdParty, []);
 });
 
 test("parallel policy exposes gated resource hooks and releases before nested Task inference", async () => {
