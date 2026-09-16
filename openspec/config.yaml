@@ -3,7 +3,7 @@ schema: spec-driven
 context: |
   Project: folder-oriented-agents (FOA).
   Canonical specification: docs/folder-oriented-agents-reimplementation-spec-ver3.md.
-  OpenCode integration: public @opencode-ai/plugin contract; no exact OpenCode version target.
+  OpenCode integration: public @opencode-ai/plugin contract plus @t4lly/opencode-version-adapter for mapped v1 runtime hooks; OpenCode v2 is not supported yet.
 
   Development method:
   - Implement the canonical Phase A through Phase J in order.
@@ -14,7 +14,7 @@ context: |
   Architectural invariants:
   - FOA is a static compiler from filesystem hierarchy to OpenCode Agent configuration, not an Agent runtime.
   - OpenCode owns Task/Session lifecycle, permission evaluation, model/provider resolution, execution, persistence, recovery, and logging infrastructure.
-  - FOA uses public @opencode-ai/plugin plus Node standard APIs; instance-scoped SDK calls are forbidden during plugin startup, and private OpenCode imports are forbidden.
+  - FOA uses public @opencode-ai/plugin, @t4lly/opencode-version-adapter, and Node standard APIs; instance-scoped SDK calls are forbidden during plugin startup, and private OpenCode imports are forbidden.
   - No custom delegate/delegate_parallel, Task/Attempt/AgentResult, SQLite, scheduler, HostAdapter, InvocationContextStore, or dynamic hierarchy prompt injection may be introduced.
   - The filesystem hierarchy defines Agent topology only.
   - Runtime compatibility with the previous implementation is not a goal.

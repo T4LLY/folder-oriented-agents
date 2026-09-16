@@ -14,12 +14,13 @@ Define the stable architectural boundary for the clean FOA reimplementation so l
 - **AND** no custom runtime behavior is registered
 
 ### Requirement: OpenCode Public Plugin Contract Is Version-Agnostic
-The implementation MUST depend on the public `@opencode-ai/plugin` contract without pinning an exact OpenCode version and MUST use public plugin/SDK surfaces rather than private OpenCode implementation imports.
+The implementation MUST depend on the public `@opencode-ai/plugin` contract without pinning an exact OpenCode version, MAY use `@t4lly/opencode-version-adapter` for generation-independent capabilities that preserve FOA semantics, and MUST use public plugin/SDK surfaces rather than private OpenCode implementation imports.
 
 #### Scenario: Dependency contract is inspected
 - **GIVEN** the Phase A repository
 - **WHEN** production dependencies are inspected
 - **THEN** `@opencode-ai/plugin` uses an unversioned dependency specifier
+- **AND** `@t4lly/opencode-version-adapter` is the only approved compatibility-layer production dependency
 - **AND** production code requires no private OpenCode source package path
 
 ### Requirement: Runtime Subsystems Are Absent

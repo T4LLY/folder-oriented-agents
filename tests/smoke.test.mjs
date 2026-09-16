@@ -65,6 +65,7 @@ test("exports the OpenCode PluginModule entrypoint and loads without startup SDK
 
       assert.equal(pluginModule.id, "folder-oriented-agents");
       assert.equal(typeof plugin, "function");
+      assert.equal("setup" in pluginModule, false);
       const hooks = await plugin({ client: fake.client });
       assert.deepEqual(Object.keys(hooks), ["config"]);
       assert.equal(typeof hooks.config, "function");
@@ -170,11 +171,12 @@ test("keeps the production dependency surface minimal", () => {
 
   assert.deepEqual(packageJson.dependencies, {
     "@opencode-ai/plugin": "*",
+    "@t4lly/opencode-version-adapter": "^0.1.0",
   });
   assert.equal("p-queue" in packageJson.dependencies, false);
 });
 
-test("built plugin has no third-party runtime imports", () => {
+test("built plugin imports only the approved runtime adapter", () => {
   const files = [];
   const collect = (directory) => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -194,7 +196,9 @@ test("built plugin has no third-party runtime imports", () => {
       if (!specifier.startsWith(".") && !specifier.startsWith("node:")) thirdParty.push([file, specifier]);
     }
   }
-  assert.deepEqual(thirdParty, []);
+  assert.deepEqual(thirdParty, [
+    [join("dist", "opencode", "plugin.js"), "@t4lly/opencode-version-adapter"],
+  ]);
 });
 
 test("parallel policy exposes gated resource hooks and releases before nested Task inference", async () => {

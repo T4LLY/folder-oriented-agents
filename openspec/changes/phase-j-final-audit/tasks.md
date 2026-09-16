@@ -6,7 +6,7 @@
 
 ## 2. Final Repository Audit
 
-- [x] 2.1 Enforce unversioned production dependency `@opencode-ai/plugin@*` in manifest and lockfile root specifier.
+- [x] 2.1 Enforce the approved production dependency pair: `@opencode-ai/plugin@*` and `@t4lly/opencode-version-adapter@^0.1.0`.
 - [x] 2.2 Count production nonblank LOC and fail above the canonical 1,200-line hard ceiling.
 - [x] 2.3 Reject private OpenCode imports from production source.
 - [x] 2.4 Reject strong legacy runtime, dynamic hierarchy injection, hot reload, startup `client.path.get()`, and config-path derivation outside `src/config/preset.ts`.
@@ -26,10 +26,16 @@
 - [x] 4.3 Retain prompt byte-stability tests in the full test suite.
 - [x] 4.4 Retain cutover, config atomicity, standard Task boundary, and limiter regression tests.
 
-## 5. Verification
+## 5. Version Adapter Boundary
 
-- [x] 5.1 Run TypeScript typechecking, Node tests, cutover audit, and final audit.
-- [x] 5.2 Confirm production LOC is below the hard ceiling.
-- [x] 5.3 Confirm production dependency surface is exactly the unversioned public OpenCode plugin.
-- [ ] 5.4 Run `npm run contract:opencode -- <OpenCode-source-root>` against a real checkout.
-- [ ] 5.5 Verify `openspec validate phase-j-final-audit --strict` in an environment with the OpenSpec CLI.
+- [x] 5.1 Route inference limiter model-request, before-tool, host-event, and lifecycle behavior through shared version-adapter capabilities.
+- [x] 5.2 Keep config activation direct on the public v1 config hook and document the unmapped standalone-variant/subagent-depth boundary.
+- [x] 5.3 Keep the default module v1-only; OpenCode v2 is not supported yet.
+
+## 6. Verification
+
+- [x] 6.1 Run TypeScript typechecking, Node tests, cutover audit, and final audit.
+- [x] 6.2 Confirm production LOC is below the hard ceiling.
+- [x] 6.3 Confirm production dependency surface is exactly the public OpenCode plugin plus the approved version adapter.
+- [ ] 6.4 Run `npm run contract:opencode -- <OpenCode-source-root>` against a real checkout.
+- [ ] 6.5 Verify `openspec validate phase-j-final-audit --strict` in an environment with the OpenSpec CLI.

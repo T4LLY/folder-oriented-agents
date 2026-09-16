@@ -7,10 +7,10 @@ FOA MUST provide a deterministic final audit that fails if forbidden legacy runt
 - **WHEN** the final audit scans `src/**/*.ts`
 - **THEN** the audit fails before release validation can pass
 
-### Requirement: Production Dependency Surface Is Version-Agnostic
-FOA MUST keep unversioned `@opencode-ai/plugin@*` as its only production dependency and MUST keep the package-lock root dependency specifier consistent without treating the lockfile-resolved version as a compatibility target.
+### Requirement: Production Dependency Surface Is Explicit And Narrow
+FOA MUST keep unversioned `@opencode-ai/plugin@*` as the public v1 host contract, MUST allow only `@t4lly/opencode-version-adapter@^0.1.0` as the additional production compatibility dependency, and MUST keep the package-lock root dependency specifiers consistent.
 
-#### Scenario: Another production dependency is added
+#### Scenario: An unapproved production dependency is added
 - **WHEN** the final audit reads package metadata
 - **THEN** the audit fails
 
@@ -21,12 +21,12 @@ FOA production TypeScript MUST remain at or below 1,200 nonblank lines without r
 - **WHEN** the final audit counts nonblank `src/**/*.ts` lines
 - **THEN** the audit fails and reports the measured count
 
-### Requirement: Built Plugin Remains Self-Contained At Runtime
-The compiled FOA JavaScript MUST use only relative module imports and Node built-in runtime imports, so OpenCode local-plugin loading does not depend on resolving an additional third-party package from the FOA repository.
+### Requirement: Built Plugin Uses Only The Approved Runtime Adapter
+The compiled FOA JavaScript MUST use only relative module imports, Node built-ins, and `@t4lly/opencode-version-adapter`; no other third-party bare runtime import is allowed.
 
 #### Scenario: Full repository validation runs
 - **WHEN** the built `dist/**/*.js` files are inspected by the Node test suite
-- **THEN** no third-party bare runtime import is present
+- **THEN** the only third-party bare runtime import is `@t4lly/opencode-version-adapter`
 
 ### Requirement: Platform And Prompt Regressions Remain Executable Tests
 The final validation gate MUST include Windows config-path behavior, symlink/junction safety, and prompt byte-stability tests rather than replacing them with documentation-only assertions.

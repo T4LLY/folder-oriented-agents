@@ -4,6 +4,12 @@
 
 The canonical reimplementation contract is `docs/folder-oriented-agents-reimplementation-spec-ver3.md`.
 
+## OpenCode compatibility
+
+OpenCode v1 is supported. **OpenCode v2 is not supported yet.**
+
+The optional inference limiter is wired through `@t4lly/opencode-version-adapter` for the shared model-request, before-tool, host-event, and lifecycle capabilities. FOA config activation remains on the public v1 `config` hook for now so the existing Agent/permission/`subagent_depth` contract is preserved without pretending partial v2 support is complete.
+
 ## Current implementation phase
 
 Phase J — final audit.
@@ -17,7 +23,7 @@ OpenCode remains the source of truth for Task/Session lifecycle, permission eval
 npm install
 npm run check
 
-`npm run check` runs TypeScript typechecking, the complete Node test suite, the Phase I cutover audit, and the Phase J final audit. The final audit enforces the pinned production dependency, private-import boundary, forbidden runtime markers, and the 1,200 nonblank production LOC hard ceiling.
+`npm run check` runs TypeScript typechecking, the complete Node test suite, the Phase I cutover audit, and the Phase J final audit. The final audit enforces the approved public host/adapter dependency surface, private-import boundary, forbidden runtime markers, and the 1,200 nonblank production LOC hard ceiling.
 
 openspec validate phase-j-final-audit --strict
 

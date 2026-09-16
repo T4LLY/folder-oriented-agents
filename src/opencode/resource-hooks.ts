@@ -1,50 +1,70 @@
-import type { Hooks } from "@opencode-ai/plugin";
+import type { OpenCodeServerBindings } from "@t4lly/opencode-version-adapter";
 
 import type { ParallelPolicy } from "../config/options.js";
 import { FolderOrientedAgentsError } from "../errors.js";
 import { KeyedInferenceLimiter } from "../resource/inference-limiter.js";
 
-export interface ResourceHookOptions {
+export interface ResourceBindingOptions {
   readonly parallel: ParallelPolicy;
   readonly agentIDs: ReadonlySet<string>;
   readonly isActive: () => boolean;
   readonly onInvariantError?: (error: Error) => Promise<void>;
 }
 
-function sessionIDFromEvent(event: Parameters<NonNullable<Hooks["event"]>>[0]["event"]): string | undefined {
-  switch (event.type) {
+type ResourceBindings = Pick<
+  OpenCodeServerBindings,
+  "modelRequestGate" | "toolBeforeExecution" | "hostEventDelivery" | "lifecycleCleanup"
+>;
+
+function record(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
+function stringField(value: unknown, field: string): string | undefined {
+  const object = record(value);
+  return typeof object?.[field] === "string" ? object[field] : undefined;
+}
+
+function sessionIDFromEvent(event: unknown): string | undefined {
+  const object = record(event);
+  const type = typeof object?.type === "string" ? object.type : undefined;
+  const properties = record(object?.properties);
+  if (properties === undefined) return undefined;
+
+  switch (type) {
     case "session.idle":
     case "session.compacted":
     case "session.error":
-      return event.properties.sessionID;
+      return stringField(properties, "sessionID");
     case "session.deleted":
-      return event.properties.info.id;
-    case "session.status":
-      return event.properties.status.type === "idle" || event.properties.status.type === "retry"
-        ? event.properties.sessionID
+      return stringField(properties.info, "id");
+    case "session.status": {
+      const status = stringField(properties.status, "type");
+      return status === "idle" || status === "retry"
+        ? stringField(properties, "sessionID")
         : undefined;
+    }
     default:
       return undefined;
   }
 }
 
-export function createResourceHooks(options: ResourceHookOptions): Pick<
-  Hooks,
-  "chat.params" | "tool.execute.before" | "event" | "dispose"
-> {
+export function createResourceBindings(options: ResourceBindingOptions): ResourceBindings {
   const limiter = new KeyedInferenceLimiter(options.parallel);
   let disposed = false;
 
   return {
-    "chat.params": async (input) => {
+    modelRequestGate: async (input) => {
       if (disposed || !options.isActive()) return;
       if (!options.agentIDs.has(input.agent)) return;
 
       try {
         await limiter.acquire({
           sessionID: input.sessionID,
-          providerID: input.model.providerID,
-          modelID: input.model.id,
+          providerID: input.providerID,
+          modelID: input.modelID,
         });
       } catch (error) {
         if (
@@ -56,22 +76,23 @@ export function createResourceHooks(options: ResourceHookOptions): Pick<
         throw error;
       }
     },
-    "tool.execute.before": async (input) => {
+    toolBeforeExecution: async (input) => {
       if (disposed || !options.isActive()) return;
       limiter.release(input.sessionID);
     },
-    event: async ({ event }) => {
+    hostEventDelivery: async (event) => {
       if (disposed || !options.isActive()) return;
       const sessionID = sessionIDFromEvent(event);
       if (sessionID === undefined) return;
 
-      if (event.type === "session.error" || event.type === "session.deleted") {
+      const type = stringField(event, "type");
+      if (type === "session.error" || type === "session.deleted") {
         limiter.cancel(sessionID);
         return;
       }
       limiter.release(sessionID);
     },
-    dispose: async () => {
+    lifecycleCleanup: async () => {
       disposed = true;
       limiter.dispose();
     },

@@ -8,19 +8,21 @@ The completed implementation is intentionally small because OpenCode owns Task/S
 
 The final audit counts nonblank lines in `src/**/*.ts` and fails above 1,200. The recommended 700–1,050 range remains guidance; validation is not weakened merely to reduce LOC.
 
-### Keep the production dependency surface explicit but version-agnostic
+### Keep the production dependency surface explicit and narrow
 
-The final audit requires the only production dependency, and the lockfile root dependency specifier, to be `@opencode-ai/plugin@*`; the lockfile-resolved package version is a reproducibility snapshot, not a compatibility target.
+The final audit requires exactly `@opencode-ai/plugin@*` plus `@t4lly/opencode-version-adapter@^0.1.0` in the manifest and lockfile root. The public plugin package remains the v1 host contract; the version adapter is the only approved runtime compatibility layer.
 
 ### Keep Agent settings JSONC self-contained
 
-Agent settings resolution prefers `settings.jsonc` over `settings.json` and never merges or falls back after selection. `settings.json` remains strict JSON. `settings.jsonc` removes only JSONC comments and trailing commas outside strings, then delegates structural parsing to `JSON.parse`. This keeps the plugin artifact self-contained and preserves the final-audit invariant that `@opencode-ai/plugin@*` is the only production dependency.
+Agent settings resolution prefers `settings.jsonc` over `settings.json` and never merges or falls back after selection. `settings.json` remains strict JSON. `settings.jsonc` removes only JSONC comments and trailing commas outside strings, then delegates structural parsing to `JSON.parse`. This keeps JSONC parsing self-contained and does not add another production dependency beyond the approved host/adapter pair.
 
-Rejected alternative: adding `jsonc-parser` as a production dependency. Local OpenCode plugin loading must not depend on the host resolving a new runtime package from the FOA repository.
+Rejected alternative: adding `jsonc-parser` as a production dependency. The only added runtime package is the dedicated OpenCode version adapter.
 
 ### Audit public integration boundaries, not OpenCode internals
 
-Production source may import the public `@opencode-ai/plugin` package. Private/core source paths, other OpenCode packages, repository aliases, and package internals are rejected by the final audit.
+Production source may import the public `@opencode-ai/plugin` package and `@t4lly/opencode-version-adapter`. Private/core source paths, other OpenCode packages, repository aliases, and package internals are rejected by the final audit.
+
+The adapter is used only for semantics it can preserve exactly. The inference limiter maps model-request admission, before-tool release, host-event fallback, and lifecycle cleanup through the shared capability surface. FOA config activation remains on the v1 public `config` hook because the current shared registration contract cannot represent every accepted FOA config shape, including standalone `variant`, and OpenCode v2.0.3 exposes no supported `subagent_depth` capability. FOA therefore does not export a v2 `setup` entrypoint yet.
 
 ### Keep startup config-path resolution synchronous
 

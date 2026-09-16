@@ -5,16 +5,18 @@
   "type": "module",
   "description": "Compile folder-oriented Agent hierarchies into OpenCode Agent configuration.",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "npm run clean && tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && node --test tests/*.test.mjs",
     "check": "npm run typecheck && npm test && npm run audit:cutover && npm run audit:final",
     "contract:opencode": "node scripts/verify-opencode-contract.mjs",
     "audit:cutover": "node scripts/audit-cutover.mjs",
-    "audit:final": "node scripts/audit-final.mjs"
+    "audit:final": "node scripts/audit-final.mjs",
+    "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\""
   },
   "dependencies": {
-    "@opencode-ai/plugin": "*"
+    "@opencode-ai/plugin": "*",
+    "@t4lly/opencode-version-adapter": "^0.1.0"
   },
   "devDependencies": {
     "@types/node": "22.15.29",

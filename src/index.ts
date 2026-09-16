@@ -12,6 +12,8 @@ export {
 
 const FolderOrientedAgentsModule: PluginModule = {
   id: "folder-oriented-agents",
+  // OpenCode v2 is intentionally unsupported for now. Do not add `setup` until
+  // FOA config activation is fully represented by the shared version adapter.
   server: FolderOrientedAgentsPlugin,
 };
 
