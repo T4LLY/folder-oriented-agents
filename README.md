@@ -25,7 +25,7 @@ npm run check
 
 `npm run check` runs TypeScript typechecking, the complete Node test suite, the Phase I cutover audit, and the Phase J final audit. The final audit enforces the approved public host/adapter dependency surface, private-import boundary, forbidden runtime markers, and the 1,200 nonblank production LOC hard ceiling.
 
-openspec validate phase-j-final-audit --strict
+openspec validate phase-j-final-audit --type change --strict
 
 ## OpenCode 1.18.25 contract verification
 

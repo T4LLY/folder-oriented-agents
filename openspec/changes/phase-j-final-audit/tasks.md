@@ -37,5 +37,5 @@
 - [x] 6.1 Run TypeScript typechecking, Node tests, cutover audit, and final audit.
 - [x] 6.2 Confirm production LOC is below the hard ceiling.
 - [x] 6.3 Confirm production dependency surface is exactly the public OpenCode plugin plus the approved version adapter.
-- [ ] 6.4 Run `npm run contract:opencode -- <OpenCode-source-root>` against a real checkout.
-- [ ] 6.5 Verify `openspec validate phase-j-final-audit --strict` in an environment with the OpenSpec CLI.
+- [x] 6.4 Run `npm run contract:opencode -- <OpenCode-source-root>` against a real checkout.
+- [x] 6.5 Verify `openspec validate phase-j-final-audit --type change --strict` in an environment with the OpenSpec CLI.
