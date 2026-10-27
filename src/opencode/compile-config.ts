@@ -1,7 +1,12 @@
 import type { Hooks } from "@opencode-ai/plugin";
 
 import { FolderOrientedAgentsError } from "../errors.js";
-import type { CompiledAgentSource, CompiledHierarchy } from "../hierarchy/types.js";
+import { planHierarchyAgents } from "../hierarchy/agent-plan.js";
+import type { CompiledHierarchy } from "../hierarchy/types.js";
+import { renderV1Agent, type HookSafeAgentConfig } from "./v1-agent.js";
+
+export { compileOpenCodeAgent } from "./v1-agent.js";
+export type { HookSafeAgentConfig } from "./v1-agent.js";
 
 export const OPENCODE_BUILTIN_AGENT_IDS = Object.freeze([
   "build",
@@ -25,18 +30,6 @@ type ConfigWithSubagentDepth = ConfigHookInput & {
   subagent_depth?: number;
 };
 
-type PermissionAction = "allow" | "ask" | "deny";
-type CompiledPermission = Record<string, unknown> & {
-  task: Record<string, PermissionAction>;
-};
-
-export type HookSafeAgentConfig = Record<string, unknown> & {
-  mode: "primary" | "subagent" | "all";
-  prompt: string;
-  description?: string;
-  permission: CompiledPermission;
-};
-
 export interface OpenCodeConfigPlan {
   readonly agent: Record<string, HookSafeAgentConfig | ConfigAgent | undefined>;
   readonly subagentDepth: number;
@@ -44,56 +37,6 @@ export interface OpenCodeConfigPlan {
 
 function fail(message: string): never {
   throw new FolderOrientedAgentsError(message);
-}
-
-function cloneValue(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(cloneValue);
-  if (value !== null && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, cloneValue(item)]));
-  }
-  return value;
-}
-
-function compileTaskPermission(childIds: readonly string[]): Record<string, PermissionAction> {
-  return Object.fromEntries([
-    ["*", "deny"],
-    ...childIds.map((childId) => [childId, "allow"] as const),
-  ]);
-}
-
-function compilePermission(settingsPermission: unknown, childIds: readonly string[]): CompiledPermission {
-  const task = compileTaskPermission(childIds);
-
-  if (settingsPermission === undefined) return { task };
-  if (typeof settingsPermission === "string") {
-    return {
-      "*": settingsPermission,
-      task,
-    };
-  }
-  if (settingsPermission === null || typeof settingsPermission !== "object" || Array.isArray(settingsPermission)) {
-    fail("Validated Agent permission has an invalid compiled shape");
-  }
-
-  return {
-    ...(cloneValue(settingsPermission) as Record<string, unknown>),
-    task,
-  };
-}
-
-export function compileOpenCodeAgent(source: CompiledAgentSource): HookSafeAgentConfig {
-  const settings = cloneValue(source.settings) as Record<string, unknown>;
-  const permission = compilePermission(settings.permission, source.childIds);
-  delete settings.permission;
-
-  return {
-    ...settings,
-    mode: (settings.mode as HookSafeAgentConfig["mode"] | undefined) ??
-      (source.parentId === undefined ? "primary" : "subagent"),
-    prompt: source.prompt,
-    ...(source.parentId === undefined ? {} : { description: source.description }),
-    permission,
-  };
 }
 
 function findCollisions(config: ConfigHookInput, hierarchy: CompiledHierarchy): string[] {
@@ -117,8 +60,8 @@ export function planOpenCodeConfig(config: ConfigHookInput, hierarchy: CompiledH
     ...(config.agent ?? {}),
   };
 
-  for (const source of hierarchy.ordered) {
-    nextAgents[source.id] = compileOpenCodeAgent(source);
+  for (const plan of planHierarchyAgents(hierarchy)) {
+    nextAgents[plan.id] = renderV1Agent(plan);
   }
 
   const currentDepth = (config as ConfigWithSubagentDepth).subagent_depth ?? 1;

@@ -8,10 +8,10 @@
 - [x] 0.6 Add regression tests for LOC ceiling removal and continued audit enforcement.
 - [ ] 0.7 Verify repository CI and `openspec validate phase-0-opencode-v2-contract --type change --strict`; record environmental limitations.
 
-## 1. Phase 1 — Split the existing compiler boundary (future)
+## 1. Phase 1 — Split the existing compiler boundary
 
-- [ ] 1.1 Separate generation-neutral compiled Agent data from the V1 config representation without altering V1 behavior.
-- [ ] 1.2 Verify V1 output, collision handling, ordering, prompts, and tests remain equivalent.
+- [x] 1.1 Separate generation-neutral compiled Agent data from the V1 config representation without altering V1 behavior.
+- [x] 1.2 Verify V1 output, collision handling, ordering, prompts, and tests remain equivalent through baseline and regression checks.
 
 ## 2. Phase 2 — V2 Agent registration (future)
 

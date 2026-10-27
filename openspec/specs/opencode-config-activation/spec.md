@@ -97,3 +97,13 @@ FOA MUST preserve the accepted meaning of `settings.json` and `settings.jsonc` w
 - **WHEN** FOA prepares its V2 Agent registration
 - **THEN** FOA does not silently drop `variant` or substitute a model
 - **AND** V2 activation is blocked until the variant contract has been settled
+
+### Requirement: Generation-Neutral Agent Plans Precede Host Rendering
+FOA MUST derive ordered readonly Agent plans from the compiled hierarchy without selecting a V1/V2 permission namespace. Each plan MUST retain validated settings, final prompt, applicable description, effective mode, and exact direct-child IDs. Host-specific permission and Agent configuration rendering MUST remain separate from these plans.
+
+#### Scenario: A parent and child are planned before V1 rendering
+- **GIVEN** a hierarchy with an orchestrator and one direct child, plus validated model and permission settings
+- **WHEN** FOA creates the host-neutral plans
+- **THEN** the plans retain order, validated settings and each Agent's direct-child IDs
+- **AND** no plan introduces `permission.task` or `permission.subagent`
+- **AND** rendering those plans to V1 produces the same Agent config as the existing public V1 compilation entry point

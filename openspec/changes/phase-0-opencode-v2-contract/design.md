@@ -4,6 +4,10 @@
 
 FOA keeps filesystem parsing, `order.json`, prompts, topology, collision policy, and inference limiter as consumer-owned pure/static behavior. Host-specific output is isolated at the boundary: V1 retains its established public `config` route until parity is verified; V2 uses OVA 0.4.4 `agentRegistration` and `agentPermissionRules`, with `modelRequestGate`, `toolBeforeExecution`, `hostEventDelivery`, and lifecycle capabilities where configured. No independent Task runtime or delegation tool is added.
 
+### Phase 1: Explicit generation-neutral Agent plans
+
+`hierarchy/agent-plan` derives readonly ordered Agent plans from the already compiled static hierarchy: mode defaults, compiled prompts and descriptions, validated `settings.json` values, and exact direct-child topology. The plans do not contain `task`, `subagent`, or a permission namespace selected for a host generation. `opencode/v1-agent` alone renders validated settings plus topology into V1 `permission.task` and V1 Agent shape. `opencode/compile-config` retains V1 collision and staging/installation behavior, including its legacy depth mutation until Phase 4. The existing `compileOpenCodeAgent` export remains compatible.
+
 ### Delegate subagent depth to OpenCode
 
 The user manages V1 `subagent_depth` and V2 `experimental.subagent_depth` in OpenCode configuration, not through FOA. Compiled maximum depth is topology data only. The existing V1 depth mutation is legacy implementation and must be removed as part of the later behavioral migration, not misrepresented as already changed by Phase 0. Runtime depth behavior belongs to each OpenCode generation.
