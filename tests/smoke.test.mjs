@@ -171,7 +171,7 @@ test("keeps the production dependency surface minimal", () => {
 
   assert.deepEqual(packageJson.dependencies, {
     "@opencode-ai/plugin": "*",
-    "@t4lly/opencode-version-adapter": "^0.1.0",
+    "@t4lly/opencode-version-adapter": "^0.4.4",
   });
   assert.equal("p-queue" in packageJson.dependencies, false);
 });

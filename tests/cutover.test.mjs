@@ -18,6 +18,6 @@ test("cutover audit rejects no legacy runtime surface in the current tree", () =
 test("production dependencies remain limited to the public host contract and version adapter", () => {
   assert.deepEqual(packageJson.dependencies, {
     "@opencode-ai/plugin": "*",
-    "@t4lly/opencode-version-adapter": "^0.1.0",
+    "@t4lly/opencode-version-adapter": "^0.4.4",
   });
 });

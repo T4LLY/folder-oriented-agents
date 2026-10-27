@@ -16,6 +16,15 @@ The user manages V1 `subagent_depth` and V2 `experimental.subagent_depth` in Ope
 
 Agent ID collisions must consider built-ins, configured Agents, and other active transforms. OVA's early `agent.list()` is useful but cannot be assumed complete under arbitrary plugin/config initialization order. Host-specific V2 integration must prove effective collision visibility and prevent unintended overwrite in startup, replay, or reload; otherwise V2 setup remains inactive. Registration and permission application must not be advertised as atomic if the host cannot supply that guarantee. When safe rollback/commit is not possible, stop before exposing the V2 integration as supported; do not silently downgrade collision or authorization policy.
 
+
+### Phase 2: Preflight-only V2 Agent registration boundary
+
+`opencode/v2-agent` builds complete OVA `AgentDefinitions` from the common Agent plans and refuses built-in ID conflicts, duplicate IDs, standalone `variant` without explicit `model`, and non-canonical model references before any OVA transform is registered. Its `AgentRegistration` callback refuses collisions visible through OVA's `existingAgentIDs`; V1 continues unchanged. Permission rules are deliberately not emitted here: they are a separate OVA capability to be attached only after Phase 3 defines complete authorization.
+
+OVA 0.4.4 obtains `existingAgentIDs` from `agent.list()` before registering a transform and uses `editor.update()` to write the planned definitions. A configured Agent or other transform introduced after that snapshot can therefore still collide and be overwritten. Neither this initial check nor a mocked transform demonstrates effective namespace atomicity. The V2 `setup` entrypoint MUST remain absent until a verified collision-safe host integration and required permission registration can be activated together. Task 2.2's effective-collision acceptance remains open; do not label this preparatory boundary as runtime support.
+
+Version 0.0.1 records this additive feature stage; release tagging remains contingent on the Phase 5 verification rather than implying V2 support now.
+
 ### Preserve settings semantics
 
 V1 input allowlist remains unchanged, including existing standalone `variant` support. OVA's shared `AgentModelSelection` requires an explicit model for the variant. The V2 standalone variant case remains a blocking, user-visible contract decision; no inferred model, dropped variant, or silent downgrade is approved. Similarly, provider-specific request settings and V1 permission namespaces require verified host equivalents. `task`/`subagent` and `bash`/`shell` translation occurs at the host boundary, not by rewriting preset data. The ordered rule semantics must be tested against the native host.
@@ -26,7 +35,7 @@ Remove the total 1,200 nonblank-LOC gate, 700-1,050 recommendation, and LOC-base
 
 ### Version and verification
 
-Current code still depends on OVA `^0.1.0`; the implementation phases will upgrade to the verified OVA 0.4.4 contract. The audit checks that only the approved runtime dependency names exist, `@opencode-ai/plugin` uses `*`, and package-lock agrees with package.json. V2 support remains unclaimed until real-host tests verify Agent visibility, permissions, delegations, depth, inference cancellation, reload, and V1 regressions. Do not treat fakes or config compile-only tests as E2E evidence.
+Phase 2 updates FOA to OVA `^0.4.4` and prepares registration definitions without publicly activating V2. The audit checks that only the approved runtime dependency names exist, `@opencode-ai/plugin` uses `*`, and package-lock agrees with package.json. V2 support remains unclaimed until real-host tests verify Agent visibility, permissions, delegations, depth, inference cancellation, reload, and V1 regressions. Do not treat fakes or config compile-only tests as E2E evidence.
 
 ## Decisions Not Yet Approved
 

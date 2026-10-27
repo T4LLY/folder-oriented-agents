@@ -15,9 +15,9 @@
 
 ## 2. Phase 2 — V2 Agent registration (future)
 
-- [ ] 2.1 Upgrade the package/lock OVA dependency to the verified 0.4.4-compatible release.
-- [ ] 2.2 Install complete FOA Agent plans through OVA V2 `agentRegistration` with effective collision verification.
-- [ ] 2.3 Preserve source settings; block unapproved standalone-variant handling instead of dropping semantics.
+- [x] 2.1 Upgrade the package/lock OVA dependency to the verified 0.4.4-compatible release (package registry verification remains environment-dependent).
+- [ ] 2.2 Install complete FOA Agent plans through OVA V2 `agentRegistration` with effective collision verification. Mapping and snapshot preflight are prepared and unit tested; host-wide collision/replay guarantee is not yet demonstrated, so V2 setup remains unexported.
+- [x] 2.3 Preserve source settings in V2 Agent definitions; block unapproved standalone-variant handling instead of dropping semantics. Host-level request-setting parity remains Phase 5 verification.
 
 ## 3. Phase 3 — V2 permissions and activation safety (future)
 
@@ -34,4 +34,4 @@
 
 - [ ] 5.1 Test OpenCode 1 and OpenCode 2 (including native nested delegation, collisions, restart/replay, depth restrictions, and inference limits).
 - [ ] 5.2 Finalize remaining host-specific setting decisions with approval; never silently weaken semantics.
-- [ ] 5.3 Run CI and OpenSpec strict validation, update README and package version, and supply a git tag instruction after feature completion.
+- [ ] 5.3 Run CI and OpenSpec strict validation, update README and finalize release tagging after feature completion (package version advances to 0.0.1 in Phase 2).
