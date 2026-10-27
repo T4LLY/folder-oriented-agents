@@ -38,3 +38,11 @@ The Phase A plugin MUST NOT register `delegate`, `delegate_parallel`, or any oth
 - **GIVEN** the Phase A plugin entrypoint
 - **WHEN** it is invoked
 - **THEN** the returned hooks object contains no `tool` registry
+
+### Requirement: Version Support Is Demonstrated, Not Inferred
+FOA MUST preserve the supported V1 entrypoint while implementing V2 through the public OVA boundary. It MUST NOT advertise V2 support solely because the plugin loads or unit tests using mocked host domains pass; host lifecycle, Agent visibility, permission evaluation, and nested delegation require real V2 evidence.
+
+#### Scenario: V2 plugin loads but permission parity is unverified
+- **WHEN** the V2 plugin factory returns successfully
+- **THEN** support is still not declared complete
+- **AND** integration verification must confirm native Agent registration and delegation

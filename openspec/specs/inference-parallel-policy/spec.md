@@ -19,20 +19,20 @@ FOA MUST implement inference concurrency as a small keyed FIFO permit gate and M
 - **THEN** Session B acquires before Session C
 
 ### Requirement: Acquire Uses Resolved OpenCode Request Context
-FOA MUST acquire in `chat.params` only after Phase F activation, only for compiled FOA Agents, and MUST use the hook's resolved `model.providerID` and `model.id` rather than re-resolving settings.
+FOA MUST acquire through the applicable OVA model-request gate only after host-specific Agent and permission activation, only for compiled FOA Agents, and MUST use the host-resolved provider/model identity rather than re-resolving settings.
 
 #### Scenario: Non-FOA Agent sends a request
 - **GIVEN** Phase H is active
-- **WHEN** `chat.params` is called for an Agent outside the compiled FOA Agent set
+- **WHEN** the active host reports a request for an Agent outside the compiled FOA Agent set
 - **THEN** FOA does not consume limiter capacity
 
 ### Requirement: Permit Is Released Before Tool Execution
-FOA MUST release a Session's held inference permit in `tool.execute.before` and MUST NOT hold inference capacity across tool execution or the standard Task lifecycle.
+FOA MUST release a Session's held inference permit through OVA before tool execution and MUST NOT hold inference capacity across tool execution or standard delegation lifecycle.
 
 #### Scenario: Limit one parent delegates to child
 - **GIVEN** parent inference holds the only permit
 - **AND** the parent produces a standard Task tool call
-- **WHEN** `tool.execute.before` runs for the parent
+- **WHEN** the before-tool capability runs for the parent
 - **THEN** the parent permit is released before Task execution
 - **AND** child inference can acquire without parent/child deadlock
 
@@ -59,4 +59,13 @@ When plugin options omit `parallel`, FOA MUST NOT create or expose an inference 
 #### Scenario: Parallel option is absent
 - **WHEN** the plugin completes startup preflight
 - **THEN** no Phase H resource hooks are installed
-- **AND** only the existing config behavior remains
+- **AND** no FOA inference-only hooks are introduced
+
+### Requirement: Both Host Generations Preserve Limiter Lifecycle
+FOA MUST use OVA's model-request, before-tool, host-event, and lifecycle capabilities only where behavior is verified for the active generation, and MUST fail closed instead of publishing partially enabled inference limiting. V1 limiter behavior MUST remain unchanged by V2 integration.
+
+#### Scenario: V2 model-request hook is unavailable
+- **GIVEN** FOA is configured with a parallel limit
+- **WHEN** V2 setup cannot install the required OVA capability
+- **THEN** the limiter is not partially activated
+- **AND** host execution is not claimed to be protected by a limiter

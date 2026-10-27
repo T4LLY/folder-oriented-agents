@@ -2,38 +2,53 @@ schema: spec-driven
 
 context: |
   Project: folder-oriented-agents (FOA).
-  Canonical specification: docs/folder-oriented-agents-reimplementation-spec-ver3.md.
-  OpenCode integration: public @opencode-ai/plugin contract plus @t4lly/opencode-version-adapter for mapped v1 runtime hooks; OpenCode v2 is not supported yet.
+  Current normative target: openspec/specs/*. The Version 3 reimplementation document
+  and openspec/changes/archive are historical records, not active constraints when
+  superseded by current capability specs or the active V2 change.
+  Host generations: OpenCode v1 (currently implemented) and OpenCode v2 (planned).
+  Shared integration boundary: @t4lly/opencode-version-adapter (OVA).
 
   Development method:
-  - Implement the canonical Phase A through Phase J in order.
-  - Keep only the current phase as an active detailed OpenSpec change.
-  - Archive a completed phase before opening the next phase.
-  - Do not pre-implement later phases.
+  - The completed A-J phases are historical; do not rerun them as implementation tasks.
+  - Phase 0 updates the contracts and removes the former total-LOC ceiling.
+  - Phases 1-5 implement and verify V2 without regressing v1; do not assert V2
+    support until the end-to-end verification criteria are met.
+  - Keep only the current implementation change active. Preserve historical
+    changes under openspec/changes/archive without rewriting their records.
 
   Architectural invariants:
-  - FOA is a static compiler from filesystem hierarchy to OpenCode Agent configuration, not an Agent runtime.
-  - OpenCode owns Task/Session lifecycle, permission evaluation, model/provider resolution, execution, persistence, recovery, and logging infrastructure.
-  - FOA uses public @opencode-ai/plugin, @t4lly/opencode-version-adapter, and Node standard APIs; instance-scoped SDK calls are forbidden during plugin startup, and private OpenCode imports are forbidden.
-  - No custom delegate/delegate_parallel, Task/Attempt/AgentResult, SQLite, scheduler, HostAdapter, InvocationContextStore, or dynamic hierarchy prompt injection may be introduced.
-  - The filesystem hierarchy defines Agent topology only.
-  - Runtime compatibility with the previous implementation is not a goal.
+  - FOA compiles a static folder hierarchy; it is not a Task/Session runtime.
+  - OpenCode owns subagent execution, Session lifecycle, depth enforcement,
+    permission evaluation, provider resolution, persistence, and recovery.
+  - FOA owns ID collision rejection, direct-child authorization intent,
+    static prompts, optional inference-only capacity limits, and fail-closed setup.
+  - Plugin settings and hierarchy are generation-neutral; translation of host
+    representations must preserve semantics, not silently ignore fields.
+  - Subagent depth is configured by the user in OpenCode global/project settings.
+    FOA must not write either generation's subagent-depth setting.
+  - No custom delegation tools, Task state, scheduler, SQLite, HostAdapter,
+    dynamic hierarchy injection, or private OpenCode imports.
+  - The prior 1,200 nonblank-LOC ceiling and 700-1,050 recommendation are revoked.
+    Review separation of responsibilities and per-file complexity instead;
+    no aggregate LOC quota or audit failure may be introduced.
 
 rules:
   proposal:
-    - State the exact canonical implementation phase.
-    - State included work and explicitly excluded later-phase work.
+    - State the exact phase and distinguish target contracts from shipped behavior.
+    - Preserve current V1 behavior until a verified migration explicitly changes it.
+    - Identify unresolved semantic differences instead of guessing policy.
     - Preserve the FOA versus OpenCode responsibility boundary.
   specs:
     - Use normative MUST or SHALL language in every requirement body.
     - Give every requirement at least one GIVEN/WHEN/THEN scenario.
     - Specify observable contracts and fail-closed behavior where relevant.
-    - Do not reintroduce responsibilities delegated to OpenCode.
+    - Keep generation-specific mappings separate from shared behavior.
   design:
     - Explain dependency and public-API boundaries.
-    - Record rejected alternatives that would expand FOA responsibility.
-    - Prefer pure functions, readonly data, Node standard APIs, and the canonical dependency policy.
+    - Explicitly document unresolved V2 host/API semantics and test gates.
+    - Prefer pure functions, readonly data, and no new runtime subsystem.
+    - Do not impose aggregate LOC ceilings; consider refactoring files above 600 LOC.
   tasks:
-    - Keep tasks granular and verifiable.
+    - Keep tasks granular, ordered, and verifiable.
     - Do not pre-implement later phases.
     - Include a phase exit verification task.

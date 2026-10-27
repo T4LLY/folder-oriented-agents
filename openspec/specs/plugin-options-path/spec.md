@@ -36,7 +36,7 @@ When `parallel` is present, FOA MUST require a positive safe-integer global `def
 - **THEN** startup preflight fails closed
 
 ### Requirement: OpenCode Global Config Path Resolution Is Startup-Safe
-FOA MUST resolve the global OpenCode config root without calling instance-scoped SDK routes during plugin factory or initial `config` hook execution. Until `PluginInput` exposes that root synchronously, FOA MUST mirror OpenCode `Global.Path.config` in one audited module only: `XDG_CONFIG_HOME` when non-empty, otherwise `homedir()/.config`, followed by `opencode`. FOA MUST NOT derive this path from cwd, git-root, worktree, or project ancestry, and MUST NOT treat `OPENCODE_CONFIG_DIR` as a replacement for `Global.Path.config`.
+FOA MUST resolve the global OpenCode config root without calling instance-scoped SDK routes during plugin factory or initial `config` hook execution. Until an approved generation exposes the same root synchronously, FOA MUST use the audited generation-equivalent config-root contract without instance-scoped startup SDK calls; on V1 this mirrors `Global.Path.config` in one audited module only: `XDG_CONFIG_HOME` when non-empty, otherwise `homedir()/.config`, followed by `opencode`. FOA MUST NOT derive this path from cwd, git-root, worktree, or project ancestry, and MUST NOT treat `OPENCODE_CONFIG_DIR` as a replacement for `Global.Path.config`.
 
 #### Scenario: XDG config home is available
 - **GIVEN** `XDG_CONFIG_HOME` is `/reported/config-home`
@@ -65,3 +65,11 @@ Phase B MUST stop after validated option/path preflight and MUST NOT read the pr
 - **WHEN** the plugin finishes Phase B initialization
 - **THEN** it returns a hooks object with no runtime hooks or custom tools
 - **AND** hierarchy loading remains deferred to Phase C
+
+### Requirement: Preset Resolution Must Be Safe Across Host Generations
+FOA MUST preserve `preset` selection and deterministic filesystem path behavior on V1 and V2 without making an instance-scoped SDK call during plugin initialization. If the V2 host's config-root semantics differ from V1, a generation-specific source must be verified before V2 is enabled rather than assuming the V1 root.
+
+#### Scenario: V2 global path differs
+- **GIVEN** a V2 configuration location cannot be established from a verified public or audited host contract
+- **WHEN** FOA attempts initial preset resolution
+- **THEN** FOA activation fails closed before loading the hierarchy

@@ -84,10 +84,10 @@ FOA MUST accept only `model`, `variant`, `temperature`, `top_p`, `mode`, `hidden
 - **THEN** loading fails closed
 
 ### Requirement: Task Permission Is Reserved For Topology
-FOA MUST reject an explicit `permission.task` in the selected Agent settings file while allowing other contract-compatible OpenCode permission action/rule structures.
+FOA MUST reject explicit topology-controlled delegation permissions (`permission.task` or `permission.subagent`) in the selected Agent settings file while allowing other contract-compatible permission structures; the delegation namespace is reserved regardless of the target generation.
 
 #### Scenario: Agent settings attempt to allow a task target
-- **GIVEN** the selected Agent settings file contains `permission.task`
+- **GIVEN** the selected Agent settings file contains `permission.task` or `permission.subagent`
 - **WHEN** Phase C validates settings
 - **THEN** loading fails closed
 
@@ -99,3 +99,12 @@ FOA MUST produce readonly Agent source records, a readonly Agent map, determinis
 - **WHEN** loading completes
 - **THEN** `maxDepth` is `2`
 - **AND** the result contains only static source/topology/settings data
+
+### Requirement: Settings Validation Is Generation-Neutral Before Host Translation
+FOA MUST preserve the validated settings source unchanged until it crosses the V1/V2 host mapping boundary. A host-specific permission namespace translation (for example V1 `bash` to V2 `shell`) MUST preserve observed authorization behavior and MUST NOT alter source files or invent fallback values.
+
+#### Scenario: V1 settings target V2
+- **GIVEN** an Agent settings file contains a valid V1 `permission.bash` rule
+- **WHEN** FOA prepares the V2 permission plan
+- **THEN** the host-specific rule is translated to the corresponding `shell` namespace
+- **AND** its effective allow/deny behavior is preserved or activation fails closed

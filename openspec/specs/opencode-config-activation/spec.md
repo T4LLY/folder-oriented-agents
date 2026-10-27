@@ -9,27 +9,27 @@ FOA MUST compile each Phase E Agent into an OpenCode Agent config entry that pre
 - **THEN** the root mode is `primary`
 - **AND** the child mode is `subagent`
 
-### Requirement: Task Permission Is Generated From Direct Children Only
-FOA MUST generate `permission.task` from filesystem topology as deny-all plus allow rules for the Agent's direct children, MUST preserve non-task settings permission, and MUST NOT allow the selected Agent settings file to override the generated task rule.
+### Requirement: Delegation Permission Is Generated From Direct Children Only
+FOA MUST generate a deny-all plus exact direct-child allowlist from filesystem topology. V1 MUST render that authority as `permission.task`; V2 MUST render it as OpenCode's `subagent` rules through OVA. FOA MUST preserve other validated permission intent and MUST NOT allow settings to override the topology-generated delegation policy.
 
 #### Scenario: Parent has one child and one grandchild
 - **GIVEN** `orchestrator -> explorer -> tracer`
-- **WHEN** Phase F compiles orchestrator permission
+- **WHEN** FOA compiles orchestrator authorization for either host generation
 - **THEN** `*` is denied
 - **AND** `explorer` is allowed
-- **AND** `tracer` is not allowed by the orchestrator task rule
+- **AND** `tracer` is not allowed by the orchestrator delegation rule
 
 ### Requirement: Action-Form Permission Is Minimally Normalized
-When validated Agent permission is one OpenCode action string, FOA MUST preserve its semantics as a wildcard permission entry before adding generated `permission.task`, and MUST NOT recreate unrelated OpenCode normalizer behavior.
+When validated Agent permission is one OpenCode action string, FOA MUST preserve its semantics as a wildcard permission entry before adding topology-generated delegation rules, and MUST NOT recreate unrelated OpenCode normalizer behavior.
 
 #### Scenario: Agent permission is deny
 - **GIVEN** the selected Agent settings file contains `permission: "deny"`
 - **WHEN** Phase F compiles the Agent permission
 - **THEN** the resulting permission contains `"*": "deny"`
-- **AND** it also contains the topology-generated `task` rule
+- **AND** it also contains the topology-generated delegation rule for the selected host generation
 
 ### Requirement: Existing And Built-In Agent Collisions Fail Closed
-FOA MUST reject an FOA Agent ID that already exists as an input `config.agent` key or matches a reserved OpenCode built-in Agent ID, and MUST NOT overwrite, rename, or prefix either identity.
+FOA MUST reject an FOA Agent ID that already exists in the host's effective Agent namespace or matches a reserved OpenCode built-in Agent ID, and MUST NOT overwrite, rename, or prefix either identity. V2 registration MUST check the effective Agent set, not assume that an early `agent.list()` response alone includes every configured Agent; ambiguous or incomplete collision context MUST fail closed.
 
 #### Scenario: Existing orchestrator config is present
 - **GIVEN** input config already contains Agent key `orchestrator`
@@ -50,31 +50,26 @@ FOA MUST treat Agent and tool namespaces as separate and MUST NOT reject an Agen
 - **WHEN** Phase F performs collision checks
 - **THEN** the ID is accepted unless it collides with an Agent identity
 
-### Requirement: Subagent Depth Never Decreases
-FOA MUST set the next OpenCode `subagent_depth` to `max(existing ?? 1, hierarchy.maxDepth)` and MUST NOT implement a separate runtime depth scheduler.
+### Requirement: Subagent Depth Is Host-Owned
+FOA MUST NOT create, infer, raise, or overwrite any host subagent-depth setting. V1 `subagent_depth` and V2 `experimental.subagent_depth` MUST be configured by the user in OpenCode settings. The compiled hierarchy maximum depth MAY be used for diagnostics or verification, but not for a config mutation.
 
-#### Scenario: Hierarchy requires depth two
-- **GIVEN** hierarchy max depth is `2`
-- **AND** existing `subagent_depth` is `1`
-- **WHEN** Phase F installs the config
-- **THEN** `subagent_depth` becomes `2`
-
-#### Scenario: Existing depth is larger
-- **GIVEN** hierarchy max depth is `2`
-- **AND** existing `subagent_depth` is `5`
-- **WHEN** Phase F installs the config
-- **THEN** `subagent_depth` remains `5`
+#### Scenario: Configured depth is below hierarchy depth
+- **GIVEN** a hierarchy containing a grandchild
+- **AND** the host-configured depth prevents reaching that grandchild
+- **WHEN** FOA registers Agents
+- **THEN** FOA does not modify the host depth setting
+- **AND** OpenCode remains responsible for refusing depth-exceeding delegation
 
 ### Requirement: Config Mutation Occurs Only After Complete Preflight
-FOA MUST validate collisions and construct the complete next Agent map and depth before mutating the config hook input, so a planning failure cannot leave a prefix of FOA Agents installed.
+FOA MUST validate collisions and construct the complete next Agent registration and permission plan before activating host integration, so a planning failure cannot leave a prefix of FOA Agents installed or broaden existing permissions.
 
 #### Scenario: Collision is discovered
 - **GIVEN** input config collides with an FOA Agent
 - **WHEN** Phase F installation is attempted
-- **THEN** neither the Agent map nor `subagent_depth` is changed
+- **THEN** no FOA Agent or permission plan is committed
 
 ### Requirement: Activation Gate Opens Only After Stage B Success
-FOA MUST keep its plugin-local activation gate inactive until the config hook completes Phase F installation successfully and MUST return it to inactive on a Phase F config error.
+FOA MUST keep its plugin-local activation gate inactive until host-specific registration and delegation authorization have succeeded and MUST return it to inactive on registration or permission failure.
 
 #### Scenario: Config collision occurs
 - **GIVEN** Stage A startup preflight succeeded
@@ -83,3 +78,22 @@ FOA MUST keep its plugin-local activation gate inactive until the config hook co
 - **THEN** the host config is not partially installed
 - **AND** FOA remains inactive
 - **AND** OpenCode host continuation is permitted
+
+### Requirement: V2 Uses OVA Registration And Permission Capabilities
+FOA V2 MUST use OVA `agentRegistration` and `agentPermissionRules` to install statically compiled Agents and ordered permissions. Registration MUST precede permission application, and failures MUST leave FOA inactive without host-wide process termination. V1 MUST retain its established public configuration integration until behavioral parity is established.
+
+#### Scenario: V2 permission registration rejects a missing Agent
+- **GIVEN** a complete FOA registration plan
+- **AND** an Agent required by its permission plan is absent
+- **WHEN** OVA applies the permission rules
+- **THEN** FOA activation fails closed
+- **AND** no partial direct-child permission grant is accepted as successful activation
+
+### Requirement: Generation-Specific Settings Must Not Be Silently Dropped
+FOA MUST preserve the accepted meaning of `settings.json` and `settings.jsonc` when targeting V1 or V2. If a source setting lacks a verified V2 representation, FOA MUST reject that V2 activation until a contract decision is approved, rather than ignoring or approximating the setting. In particular, standalone `variant` without explicit `model` remains an unresolved V2 contract case and MUST NOT be silently discarded.
+
+#### Scenario: V2 receives a standalone variant
+- **GIVEN** an Agent settings file specifies `variant` but omits `model`
+- **WHEN** FOA prepares its V2 Agent registration
+- **THEN** FOA does not silently drop `variant` or substitute a model
+- **AND** V2 activation is blocked until the variant contract has been settled

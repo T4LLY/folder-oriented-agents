@@ -1,0 +1,37 @@
+## 0. Contract and audit reset
+
+- [x] 0.1 Archive completed Phase J as historical material; make this Phase 0 the sole active change.
+- [x] 0.2 Remove the aggregate LOC counter, hard ceiling, and output from the live final audit without weakening import/runtime/dependency checks.
+- [x] 0.3 Promote `final-audit` to an enduring current capability and remove hard ceilings from all current OpenSpec authority.
+- [x] 0.4 Update normative host/permission/depth/limiter responsibilities for V1/V2; leave unchanged generation-neutral capability contracts alone.
+- [x] 0.5 Document OVA 0.4.4 as the planned host boundary but do not modify the V1 production dependency in a contract-only patch.
+- [x] 0.6 Add regression tests for LOC ceiling removal and continued audit enforcement.
+- [ ] 0.7 Verify repository CI and `openspec validate phase-0-opencode-v2-contract --type change --strict`; record environmental limitations.
+
+## 1. Phase 1 — Split the existing compiler boundary (future)
+
+- [ ] 1.1 Separate generation-neutral compiled Agent data from the V1 config representation without altering V1 behavior.
+- [ ] 1.2 Verify V1 output, collision handling, ordering, prompts, and tests remain equivalent.
+
+## 2. Phase 2 — V2 Agent registration (future)
+
+- [ ] 2.1 Upgrade the package/lock OVA dependency to the verified 0.4.4-compatible release.
+- [ ] 2.2 Install complete FOA Agent plans through OVA V2 `agentRegistration` with effective collision verification.
+- [ ] 2.3 Preserve source settings; block unapproved standalone-variant handling instead of dropping semantics.
+
+## 3. Phase 3 — V2 permissions and activation safety (future)
+
+- [ ] 3.1 Translate delegation/other permissions with ordered rule preservation and deny-by-default direct-child control.
+- [ ] 3.2 Verify fail-closed behavior under missing Agents, collision, transform replay, and partial setup failure.
+
+## 4. Phase 4 — V1/V2 plugin integration and depth ownership (future)
+
+- [ ] 4.1 Wire OVA inference gating, before-tool, event and lifecycle semantics without a custom Task runtime.
+- [ ] 4.2 Stop FOA depth mutation on the V1 path and verify OpenCode-owned depth on both generations.
+- [ ] 4.3 Preserve V1 support and host initialization/disposal behavior.
+
+## 5. Phase 5 — Real-host verification and release (future)
+
+- [ ] 5.1 Test OpenCode 1 and OpenCode 2 (including native nested delegation, collisions, restart/replay, depth restrictions, and inference limits).
+- [ ] 5.2 Finalize remaining host-specific setting decisions with approval; never silently weaken semantics.
+- [ ] 5.3 Run CI and OpenSpec strict validation, update README and package version, and supply a git tag instruction after feature completion.

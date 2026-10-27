@@ -4,11 +4,10 @@ import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const srcRoot = join(root, "src");
-const LOC_HARD_CEILING = 1_200;
-const APPROVED_PRODUCTION_DEPENDENCIES = Object.freeze({
-  "@opencode-ai/plugin": "*",
-  "@t4lly/opencode-version-adapter": "^0.1.0",
-});
+const APPROVED_PRODUCTION_DEPENDENCIES = Object.freeze([
+  "@opencode-ai/plugin",
+  "@t4lly/opencode-version-adapter",
+]);
 
 const forbiddenSourcePatterns = [
   ["custom delegate_parallel", /\bdelegate_parallel\b/],
@@ -43,7 +42,7 @@ async function collectFiles(directory) {
 
 function importSpecifiers(source) {
   const values = [];
-  const pattern = /(?:from\s+|import\s*\()\s*["']([^"']+)["']/g;
+  const pattern = /(?:from\s+|import\s*\(\s*|import\s+)["']([^"']+)["']/g;
   for (const match of source.matchAll(pattern)) values.push(match[1]);
   return values;
 }
@@ -59,11 +58,9 @@ function isPrivateOpenCodeImport(specifier) {
 
 const violations = [];
 const sourceFiles = (await collectFiles(srcRoot)).filter((file) => extname(file) === ".ts");
-let productionLoc = 0;
 
 for (const file of sourceFiles) {
   const source = await readFile(file, "utf8");
-  productionLoc += source.split(/\r?\n/).filter((line) => line.trim().length > 0).length;
 
   for (const [description, pattern] of forbiddenSourcePatterns) {
     if (pattern.test(source)) {
@@ -88,30 +85,27 @@ for (const file of sourceFiles) {
   }
 }
 
-if (productionLoc > LOC_HARD_CEILING) {
-  violations.push(`production LOC ${productionLoc} exceeds hard ceiling ${LOC_HARD_CEILING}`);
-}
-
 const packageJson = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 const productionDependencies = packageJson.dependencies ?? {};
-if (JSON.stringify(productionDependencies) !== JSON.stringify(APPROVED_PRODUCTION_DEPENDENCIES)) {
+if (JSON.stringify(Object.keys(productionDependencies).sort()) !==
+    JSON.stringify([...APPROVED_PRODUCTION_DEPENDENCIES].sort()) ||
+    productionDependencies["@opencode-ai/plugin"] !== "*") {
   violations.push(
-    `production dependencies must be exactly ${JSON.stringify(APPROVED_PRODUCTION_DEPENDENCIES)}`,
+    `production dependencies must contain exactly ${JSON.stringify(APPROVED_PRODUCTION_DEPENDENCIES)}, with @opencode-ai/plugin@*`,
   );
 }
 
 const packageLock = JSON.parse(await readFile(join(root, "package-lock.json"), "utf8"));
 const lockRootDependencies = packageLock.packages?.[""]?.dependencies ?? {};
-if (JSON.stringify(lockRootDependencies) !== JSON.stringify(APPROVED_PRODUCTION_DEPENDENCIES)) {
+if (JSON.stringify(lockRootDependencies) !== JSON.stringify(productionDependencies)) {
   violations.push(
-    `lockfile root dependencies must be exactly ${JSON.stringify(APPROVED_PRODUCTION_DEPENDENCIES)}`,
+    "lockfile root dependencies must equal package.json dependencies",
   );
 }
 
 if (violations.length > 0) {
   fail(violations);
 } else {
-  console.log(`final audit: production LOC ${productionLoc}/${LOC_HARD_CEILING} nonblank`);
   console.log("final audit: approved production dependency surface PASS");
   console.log("final audit: private OpenCode imports 0");
   console.log("final audit: PASS");

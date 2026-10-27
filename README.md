@@ -2,7 +2,7 @@
 
 `folder-oriented-agents` (FOA) is an OpenCode plugin that compiles a filesystem Agent hierarchy into OpenCode Agent configuration. It is not an Agent runtime.
 
-The canonical reimplementation contract is `docs/folder-oriented-agents-reimplementation-spec-ver3.md`.
+The current normative contracts are in `openspec/specs/`; `docs/folder-oriented-agents-reimplementation-spec-ver3.md` and archived changes document the completed V1 reimplementation.
 
 ## OpenCode compatibility
 
@@ -12,7 +12,7 @@ The optional inference limiter is wired through `@t4lly/opencode-version-adapter
 
 ## Current implementation phase
 
-Phase J — final audit.
+Phase 0 — OpenCode 2 contract preparation; implementation remains V1-only. See `openspec/changes/phase-0-opencode-v2-contract/`.
 
 The Version 3 production implementation contains only plugin/config validation, filesystem hierarchy compilation, OpenCode config integration, and the optional inference-only limiter. Former custom delegation, Task state, hierarchy scheduling, persistence, Host adapters, diagnostics, runtime databases, dynamic hierarchy prompt injection, legacy config loading, and `p-queue` are intentionally absent.
 
@@ -23,9 +23,9 @@ OpenCode remains the source of truth for Task/Session lifecycle, permission eval
 npm install
 npm run check
 
-`npm run check` runs TypeScript typechecking, the complete Node test suite, the Phase I cutover audit, and the Phase J final audit. The final audit enforces the approved public host/adapter dependency surface, private-import boundary, forbidden runtime markers, and the 1,200 nonblank production LOC hard ceiling.
+`npm run check` runs TypeScript typechecking, the complete Node test suite, the Phase I cutover audit, and the Phase J final audit. The final audit enforces the approved host/adapter dependency names, package/lock consistency, private-import boundary, and forbidden runtime markers. The former 1,200-LOC hard ceiling has been removed.
 
-openspec validate phase-j-final-audit --type change --strict
+openspec validate phase-0-opencode-v2-contract --type change --strict
 
 ## OpenCode 1.18.25 contract verification
 
