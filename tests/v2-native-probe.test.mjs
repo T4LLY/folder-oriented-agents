@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+
+import { parseProbeArgs, runV2Probe } from "../scripts/probe-opencode-v2.mjs";
+import { planV2AgentRegistration } from "../dist/opencode/v2-agent.js";
+import { planV2AgentPermissions } from "../dist/opencode/v2-permission.js";
+import { getPresetPaths } from "../dist/config/preset.js";
+import { loadHierarchy } from "../dist/hierarchy/loader.js";
+import { compileHierarchyPrompts } from "../dist/hierarchy/compiler.js";
+import { planHierarchyAgents } from "../dist/hierarchy/agent-plan.js";
+
+async function fixture(run) {
+  const dir = await mkdtemp(join(tmpdir(), "foa-v2-probe-"));
+  const previous = process.env.XDG_CONFIG_HOME;
+  process.env.XDG_CONFIG_HOME = dir;
+  try {
+    const root = getPresetPaths("default").orchestratorRoot;
+    await mkdir(join(root, "child"), { recursive: true });
+    await writeFile(join(root, "agent.md"), "main\n");
+    await writeFile(join(root, "settings.json"), "{}\n");
+    await writeFile(join(root, "child", "agent.md"), "child\n");
+    await writeFile(join(root, "child", "parent.md"), "delegate\n");
+    await writeFile(join(root, "child", "description.md"), "child description\n");
+    await writeFile(join(root, "child", "settings.json"), "{}\n");
+    return await run();
+  } finally {
+    if (previous === undefined) delete process.env.XDG_CONFIG_HOME;
+    else process.env.XDG_CONFIG_HOME = previous;
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+function nativeAgents(plans) {
+  const definitions = planV2AgentRegistration(plans);
+  const policies = planV2AgentPermissions(plans);
+  return plans.map((plan) => ({
+    id: plan.id,
+    mode: definitions[plan.id].mode,
+    system: definitions[plan.id].prompt,
+    description: definitions[plan.id].description,
+    request: { settings: {} },
+    permissions: policies[plan.id].flatMap((group) => group.rules.map((rule) => ({
+      action: group.permission,
+      resource: rule.pattern,
+      effect: rule.action,
+    }))),
+  }));
+}
+
+const response = (data, status = 200) => ({ ok: status === 200 || status === 204, status, json: async () => data });
+
+test("native probe arguments reject unknown and credential-bearing endpoints", () => {
+  assert.equal(parseProbeArgs(["--reload"]).reload, true);
+  assert.throws(() => parseProbeArgs(["--url", "http://u:p@localhost:4096"]), /credentials/);
+  assert.throws(() => parseProbeArgs(["--bad"]), /Unknown argument/);
+});
+
+test("native API probe checks live results and explicitly requested reload", () => fixture(async () => {
+  const plans = planHierarchyAgents(compileHierarchyPrompts(await loadHierarchy(getPresetPaths("default").orchestratorRoot)));
+  const calls = [];
+  const messages = [];
+  const count = await runV2Probe(parseProbeArgs(["--reload"]), {
+    fetcher: async (url, options) => {
+      calls.push([url.pathname, options.method ?? "GET"]);
+      return response(url.pathname === "/api/plugin" ? { data: [{ id: "folder-oriented-agents", state: { status: "active" } }] } : url.pathname === "/api/agent" ? { data: nativeAgents(plans) } : undefined, url.pathname === "/api/location/reload" ? 204 : 200);
+    },
+    log: (message) => messages.push(message),
+  });
+  assert.equal(count, 2);
+  assert.deepEqual(calls, [["/api/plugin", "GET"], ["/api/agent", "GET"], ["/api/location/reload", "POST"], ["/api/plugin", "GET"], ["/api/agent", "GET"]]);
+  assert.equal(messages.length, 2);
+}));
+
+test("native API probe fails on missing permissions or a failing reload", () => fixture(async () => {
+  const plans = planHierarchyAgents(compileHierarchyPrompts(await loadHierarchy(getPresetPaths("default").orchestratorRoot)));
+  const agents = nativeAgents(plans);
+  agents[0].permissions.pop();
+  await assert.rejects(runV2Probe(parseProbeArgs([]), {
+    fetcher: async (url) => response(url.pathname === "/api/plugin" ? { data: [{ id: "folder-oriented-agents", state: { status: "active" } }] } : { data: agents }), log() {},
+  }), /permission suffix/);
+  await assert.rejects(runV2Probe(parseProbeArgs(["--reload"]), {
+    fetcher: async (url) => response(url.pathname === "/api/plugin" ? { data: [{ id: "folder-oriented-agents", state: { status: "active" } }] } : url.pathname === "/api/agent" ? { data: nativeAgents(plans) } : undefined, url.pathname === "/api/location/reload" ? 503 : 200), log() {},
+  }), /HTTP 503/);
+}));
+
+test("native API probe rejects a failed plugin state before checking Agents", () => fixture(async () => {
+  await assert.rejects(runV2Probe(parseProbeArgs([]), {
+    fetcher: async () => response({ data: [{ id: "folder-oriented-agents", state: { status: "failed", error: "native setup error" } }] }),
+    log() {},
+  }), /native setup error/);
+}));
+
+test("native API probe reports unreachable server URL, cause and launch command", () => fixture(async () => {
+  const failure = new TypeError("fetch failed", {
+    cause: Object.assign(new Error("connect refused"), { code: "ECONNREFUSED" }),
+  });
+  await assert.rejects(runV2Probe(parseProbeArgs(["--url", "http://127.0.0.1:4096"]), {
+    fetcher: async () => { throw failure; },
+    log() {},
+  }), (error) => {
+    assert.equal(error.cause, failure);
+    assert.match(error.message, /GET http:\/\/127\.0\.0\.1:4096\/api\/plugin/);
+    assert.match(error.message, /ECONNREFUSED/);
+    assert.match(error.message, /opencode2 serve --hostname 127\.0\.0\.1 --port 4096/);
+    return true;
+  });
+}));
+
+test("native API probe explains authentication failure", () => fixture(async () => {
+  await assert.rejects(runV2Probe(parseProbeArgs([]), {
+    fetcher: async () => response(null, 401),
+    log() {},
+  }), /HTTP 401.*OPENCODE_PASSWORD/);
+}));

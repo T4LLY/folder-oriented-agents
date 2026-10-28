@@ -6,13 +6,13 @@ The current normative contracts are in `openspec/specs/`; `docs/folder-oriented-
 
 ## OpenCode compatibility
 
-OpenCode v1 is supported. **OpenCode v2 is not supported yet.**
+OpenCode v1 retains its `server` entrypoint; OpenCode v2 now loads `setup` through OVA 0.4.4. Native V2 verification remains required before declaring E2E compatibility.
 
-The optional inference limiter is wired through `@t4lly/opencode-version-adapter` for the shared model-request, before-tool, host-event, and lifecycle capabilities. FOA config activation remains on the public V1 `config` hook. The host alone owns `subagent_depth` (V1) and `experimental.subagent_depth` (V2); FOA does not set either. The private V2 setup path is assembled and mock-tested, but deliberately not exported until the real-host collision/replay guarantees are verified.
+The optional inference limiter is wired through `@t4lly/opencode-version-adapter` for the shared model-request, before-tool, host-event, and lifecycle capabilities. FOA config activation remains on the public V1 `config` hook. The host alone owns `subagent_depth` (V1) and `experimental.subagent_depth` (V2); FOA does not set either. The V2 `setup` entrypoint is exported; OpenCode owns cross-plugin transform scheduling and namespace arbitration.
 
 ## Current implementation phase
 
-Phase 5 (verification blocked) — V2 Agent registration, ordered permissions, and optional inference gating are composed through OVA 0.4.4. An effective-state audit now rejects changed Agent fields/permission suffixes and rolls back on failure. The V2 loader `setup` **remains disabled**: OVA’s early collision snapshot and separate Agent/permission transforms cannot prove namespace ownership under intervening or later host transforms. The local test suite is not a substitute for native V1/V2 E2E. See `docs/opencode-v2-phase5-verification.md` and `openspec/changes/phase-0-opencode-v2-contract/`.
+Phase 5 (V2 activation exported; native E2E pending) — V2 Agent registration, ordered permissions, and optional inference gating use OVA 0.4.4. FOA rejects collisions visible during its preflight and audits the effective Agent definitions after setup, rolling back on mismatch. OpenCode owns concurrent cross-plugin registration, later transforms and reload ordering. FOA does not claim atomic host-wide Agent ownership. See `docs/opencode-v2-phase5-verification.md`.
 
 The Version 3 production implementation contains only plugin/config validation, filesystem hierarchy compilation, OpenCode config integration, and the optional inference-only limiter. Former custom delegation, Task state, hierarchy scheduling, persistence, Host adapters, diagnostics, runtime databases, dynamic hierarchy prompt injection, legacy config loading, and `p-queue` are intentionally absent.
 
@@ -27,7 +27,7 @@ npm run check
 
 openspec validate phase-0-opencode-v2-contract --type change --strict
 
-OpenCode 2 native verification and its release blockers are recorded in `docs/opencode-v2-phase5-verification.md`. No V2 support or release tag should be claimed while any blocking item remains open.
+OpenCode 2 native verification is documented in `docs/opencode-v2-phase5-verification.md`. With the plugin installed on a running V2 server, run `npm run probe:opencode-v2 -- --url http://127.0.0.1:4096`; append `--reload` to additionally verify a **real host configuration reload** (this interrupts live pending forms/permissions). This probe verifies active plugin status, the host Agent registry and ordered permissions, not live model inference. Do not tag as fully native-verified until the remaining E2E cases pass.
 
 ## OpenCode 1.18.25 contract verification
 

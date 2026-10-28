@@ -1,0 +1,93 @@
+import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
+
+import { parsePluginOptions } from "../dist/config/options.js";
+import { getPresetPaths } from "../dist/config/preset.js";
+import { compileHierarchyPrompts } from "../dist/hierarchy/compiler.js";
+import { loadHierarchy } from "../dist/hierarchy/loader.js";
+import { planHierarchyAgents } from "../dist/hierarchy/agent-plan.js";
+import { auditV2Activation } from "../dist/opencode/v2-activation-audit.js";
+
+const usage = "Usage: npm run probe:opencode-v2 -- [--url http://127.0.0.1:4096] [--preset NAME] [--reload]";
+
+export function parseProbeArgs(args) {
+  const input = { url: "http://127.0.0.1:4096", reload: false };
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--reload") input.reload = true;
+    else if (arg === "--url" || arg === "--preset") {
+      if (!args[i + 1] || args[i + 1].startsWith("--")) throw Error(`${arg} requires a value`);
+      input[arg === "--url" ? "url" : "preset"] = args[++i];
+    } else throw Error(`Unknown argument: ${arg}\n${usage}`);
+  }
+  const url = new URL(input.url);
+  if (url.protocol !== "http:" && url.protocol !== "https:") throw Error("--url must be HTTP(S)");
+  if (url.username || url.password || url.search || url.hash || url.pathname !== "/") {
+    throw Error("--url must be a server origin without credentials or a path");
+  }
+  return input;
+}
+
+/** Read the live OpenCode 2 API, not OVA's in-process test fakes. */
+export async function runV2Probe(input, { fetcher = fetch, log = console.log } = {}) {
+  const options = parsePluginOptions(input.preset === undefined ? undefined : { preset: input.preset });
+  const plans = planHierarchyAgents(compileHierarchyPrompts(
+    await loadHierarchy(getPresetPaths(options.preset).orchestratorRoot),
+  ));
+  const origin = new URL(input.url);
+  const headers = { accept: "application/json" };
+  // Use OpenCode's existing password mechanism; never take secrets on the command line.
+  if (process.env.OPENCODE_PASSWORD) {
+    headers.authorization = `Basic ${Buffer.from(`opencode:${process.env.OPENCODE_PASSWORD}`).toString("base64")}`;
+  }
+  const request = async (path, init = {}) => {
+    const url = new URL(path, origin);
+    const method = init.method ?? "GET";
+    let response;
+    try {
+      response = await fetcher(url, {
+        ...init,
+        headers,
+        signal: AbortSignal.timeout(15000),
+      });
+    } catch (error) {
+      const reason = error?.cause?.code ?? error?.cause?.message ?? error?.message ?? String(error);
+      const hint = ["127.0.0.1", "localhost"].includes(origin.hostname)
+        ? `Start OpenCode 2 in another terminal: opencode2 serve --hostname 127.0.0.1 --port ${origin.port || (origin.protocol === "https:" ? "443" : "80")}; or specify its actual address with --url.`
+        : "Check that the OpenCode 2 server is reachable at the supplied --url.";
+      throw new Error(`${method} ${url.href}: connection failed (${reason}). ${hint}`, { cause: error });
+    }
+    if (!response.ok) {
+      const auth = [401, 403].includes(response.status)
+        ? "; set OPENCODE_PASSWORD to the server password in the probe terminal"
+        : "";
+      throw Error(`${method} ${url.href}: HTTP ${response.status}${auth}`);
+    }
+    return response;
+  };
+  const inspect = async (stage) => {
+    const plugins = await (await request("/api/plugin")).json();
+    if (!Array.isArray(plugins?.data)) throw Error("Invalid native plugin.list envelope");
+    const foa = plugins.data.find((entry) => entry?.id === "folder-oriented-agents");
+    if (!foa || foa.state?.status !== "active") {
+      throw Error(`FOA plugin is not active: ${foa?.state?.error ?? "not registered"}`);
+    }
+    const response = await request("/api/agent");
+    const result = await response.json();
+    await auditV2Activation({ agent: { list: async () => result } }, plans);
+    log(`PASS: ${stage} - ${plans.length} FOA agents, prompts, settings and ordered permissions`);
+  };
+  await inspect("native agent.list");
+  if (input.reload) {
+    await request("/api/location/reload", { method: "POST" });
+    await inspect("native reload -> agent.list");
+  }
+  return plans.length;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  runV2Probe(parseProbeArgs(process.argv.slice(2))).catch((error) => {
+    console.error(`FAIL: OpenCode 2 native probe: ${error.message}`);
+    process.exitCode = 1;
+  });
+}

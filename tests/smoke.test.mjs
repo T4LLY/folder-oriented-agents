@@ -65,7 +65,7 @@ test("exports the OpenCode PluginModule entrypoint and loads without startup SDK
 
       assert.equal(pluginModule.id, "folder-oriented-agents");
       assert.equal(typeof plugin, "function");
-      assert.equal("setup" in pluginModule, false);
+      assert.equal(typeof pluginModule.setup, "function");
       const hooks = await plugin({ client: fake.client });
       assert.deepEqual(Object.keys(hooks), ["config"]);
       assert.equal(typeof hooks.config, "function");

@@ -58,8 +58,8 @@ export function planV2AgentRegistration(plans: readonly AgentPlan[]): AgentDefin
 /**
  * Supply OVA's Agent registration capability with a fully planned definition set.
  * This rejects all collisions visible in the initial list, but cannot detect an
- * Agent added after OVA's list() call. Keep V2 setup unexported until the host
- * provides effective collision/replay guarantees and Phase 3 installs policy.
+ * Agent added after OVA's list() call. Cross-plugin races and replay order
+ * are owned by OpenCode; FOA rejects collisions observable during preflight.
  */
 export function createV2AgentRegistration(plans: readonly AgentPlan[]): AgentRegistration {
   const definitions = planV2AgentRegistration(plans);

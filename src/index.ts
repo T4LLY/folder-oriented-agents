@@ -1,6 +1,7 @@
 import type { PluginModule } from "@opencode-ai/plugin";
 
 import FolderOrientedAgentsPlugin from "./opencode/plugin.js";
+import { prepareV2Setup } from "./opencode/v2-plugin.js";
 
 export { FolderOrientedAgentsError } from "./errors.js";
 export {
@@ -10,11 +11,12 @@ export {
   planOpenCodeConfig,
 } from "./opencode/compile-config.js";
 
-const FolderOrientedAgentsModule: PluginModule = {
+const FolderOrientedAgentsModule: PluginModule & {
+  setup: typeof prepareV2Setup;
+} = {
   id: "folder-oriented-agents",
-  // OpenCode v2 is intentionally unsupported for now. Do not add `setup` until
-  // FOA config activation is fully represented by the shared version adapter.
   server: FolderOrientedAgentsPlugin,
+  setup: prepareV2Setup,
 };
 
 export default FolderOrientedAgentsModule;

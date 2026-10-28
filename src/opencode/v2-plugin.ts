@@ -16,8 +16,9 @@ import { auditV2Activation } from "./v2-activation-audit.js";
 const SERVICE_NAME = "folder-oriented-agents";
 
 /**
- * Prepare V2 setup through OVA without exposing it to the OpenCode loader yet.
- * Effective Agent collision visibility and transform replay remain Phase 5 gates.
+ * OpenCode 2 loader entrypoint: compile the selected preset, then install
+ * Agent registration, ordered permissions, and optional inference gating.
+ * Host-wide transform ordering and namespace arbitration belong to OpenCode.
  */
 export async function prepareV2Setup(context: unknown): Promise<Cleanup | void> {
   const rawOptions = context !== null && typeof context === "object"

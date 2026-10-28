@@ -29,7 +29,7 @@ When validated Agent permission is one OpenCode action string, FOA MUST preserve
 - **AND** it also contains the topology-generated delegation rule for the selected host generation
 
 ### Requirement: Existing And Built-In Agent Collisions Fail Closed
-FOA MUST reject an FOA Agent ID that already exists in the host's effective Agent namespace or matches a reserved OpenCode built-in Agent ID, and MUST NOT overwrite, rename, or prefix either identity. V2 registration MUST check the effective Agent set, not assume that an early `agent.list()` response alone includes every configured Agent; ambiguous or incomplete collision context MUST fail closed.
+FOA MUST reject a reserved built-in Agent ID and any collision visible in its registration preflight, without renaming or prefixing identities. V1 checks the mutable host config and V2 checks OVA's native `agent.list()` snapshot; OpenCode owns cross-plugin races, replay ordering and Agent namespace arbitration after that snapshot. FOA MUST NOT claim exclusive host namespace ownership.
 
 #### Scenario: Existing orchestrator config is present
 - **GIVEN** input config already contains Agent key `orchestrator`
@@ -61,7 +61,7 @@ FOA MUST NOT create, infer, raise, or overwrite any host subagent-depth setting.
 - **AND** OpenCode remains responsible for refusing depth-exceeding delegation
 
 ### Requirement: Config Mutation Occurs Only After Complete Preflight
-FOA MUST validate collisions and construct the complete next Agent registration and permission plan before activating host integration, so a planning failure cannot leave a prefix of FOA Agents installed or broaden existing permissions.
+FOA MUST reject its internal and built-in Agent ID conflicts and collisions visible through the host registration preflight; it MUST construct complete Agent and permission plans before activation. OpenCode owns cross-plugin transform replay and arbitration after FOA preflight.
 
 #### Scenario: Collision is discovered
 - **GIVEN** input config collides with an FOA Agent

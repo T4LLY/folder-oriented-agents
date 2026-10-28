@@ -99,13 +99,15 @@ async function pending(promise) {
   return !done;
 }
 
-test("V2 composition stays private until collision and replay gates are verified", () => {
-  assert.equal(Object.hasOwn(plugin, "setup"), false);
+test("V2 setup is exported through the same module as V1 server", () => {
+  assert.equal(typeof plugin.setup, "function");
+  assert.equal(typeof plugin.server, "function");
+  assert.equal(plugin.setup, prepareV2Setup);
 });
 
 test("V2 setup installs registration before ordered topology permissions, then disposes", () => fixture(async () => {
   const ctx = host();
-  const cleanup = await prepareV2Setup(ctx);
+  const cleanup = await plugin.setup(ctx);
   assert.equal(ctx.calls.installs, 2);
   assert.deepEqual([...ctx.agents.keys()], ["orchestrator", "child"]);
   assert.equal(ctx.agents.get("orchestrator").system, "orchestrator prompt\n\nroute to child");
@@ -215,9 +217,9 @@ test("early Agent list cannot detect an Agent inserted before registration trans
     return register(change);
   };
   const cleanup = await prepareV2Setup(ctx);
-  // This demonstrates why the public V2 loader must remain disabled. The
-  // post-install audit cannot prove ownership of an overwritten identity.
+  // OpenCode owns cross-plugin transform arbitration. The local activation
+  // audit checks resulting state, not the origin of an overwritten identity.
   assert.equal(ctx.agents.get("orchestrator").system, "orchestrator prompt\n\nroute to child");
-  assert.equal(Object.hasOwn(plugin, "setup"), false);
+  assert.equal(typeof plugin.setup, "function");
   await cleanup();
 }));

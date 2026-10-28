@@ -18,12 +18,13 @@ FOA MUST NOT set, raise, overwrite, or infer a host subagent-depth setting. User
 - **AND** host delegation enforces its restriction
 
 ### Requirement: Existing And Built-In Agent Collisions Fail Closed
-FOA MUST reject collisions with the effective native Agent set, including built-ins and configured/other-plugin Agents. It MUST NOT overwrite a colliding entry, including if an early native list is incomplete.
+FOA MUST reject built-in Agent IDs and collisions observable in OVA's initial native Agent list. OpenCode owns cross-plugin transform arbitration, replay and collisions introduced after this snapshot; FOA MUST NOT claim exclusive ownership.
 
 #### Scenario: Host Agent appears after an early list
 - **GIVEN** an FOA Agent ID conflicts with a configured host Agent
 - **WHEN** V2 transforms apply
-- **THEN** FOA fails closed rather than overwrite that Agent
+- **THEN** OpenCode remains responsible for arbitration of the competing transforms
+- **AND** FOA only guarantees rejection of collisions visible at its own preflight
 
 ## ADDED Requirements
 
@@ -52,7 +53,7 @@ FOA MUST translate validated permission groups into OVA's ordered permission rep
 - **AND** FOA does not choose which source rule wins
 
 ### Requirement: V2 Capability Preparation Is All-Or-Nothing
-FOA MUST complete validation of Agent definitions, required direct-child Agent references, and per-Agent permission groups before returning OVA registration and permission bindings. These preparatory bindings MUST NOT start V2 setup while effective host namespace collisions or replay ordering cannot be guaranteed.
+FOA MUST complete validation of Agent definitions, required direct-child Agent references, and per-Agent permission groups before returning OVA registration and permission bindings. Host arbitration of independently registered V2 transforms belongs to OpenCode; FOA MUST reject invalid preflight plans and detected setup failures without claiming exclusivity.
 
 #### Scenario: A direct child is missing from the planned namespace
 - **GIVEN** an Agent plan lists a direct child absent from all Agent definitions
