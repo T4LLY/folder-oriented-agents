@@ -10,6 +10,7 @@ import { pathToFileURL } from "node:url";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const SERVICE_ID = "folder-oriented-agents";
+const PLUGIN_ENTRY = "folder-oriented-agents.js";
 
 export function parseAutoArgs(args) {
   const options = { reload: true };
@@ -34,6 +35,16 @@ export function findV2Executable(options, { platform = process.platform, env = p
     throw Error(`OpenCode 2 executable not found: ${executable}. Supply --executable with the actual opencode.exe path.`);
   }
   return executable;
+}
+
+/** Load the built entrypoint through isolated OpenCode plugin discovery, not package resolution. */
+export async function writeProbePluginEntry(configDirectory) {
+  const directory = join(configDirectory, "plugins");
+  await mkdir(directory, { recursive: true });
+  const path = join(directory, PLUGIN_ENTRY);
+  const moduleUrl = pathToFileURL(join(ROOT, "dist", "index.js")).href;
+  await writeFile(path, `export { default } from ${JSON.stringify(moduleUrl)};\n`);
+  return path;
 }
 
 export async function createProbeFixture(configHome) {
@@ -77,40 +88,84 @@ export async function stopV2Server(child, { platform = process.platform } = {}) 
   if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
 }
 
-async function awaitActive(url, password, child, getLog, signal) {
+/** Wait for actual plugin activation; distinguish configuration discovery from setup failure. */
+export async function awaitActive(url, password, child, getLog, signal, {
+  expectedPluginEntry,
+  fetcher = fetch,
+  timeoutMs = 45000,
+  intervalMs = 250,
+  now = Date.now,
+  pause = sleep,
+} = {}) {
   const auth = `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}`;
-  const deadline = Date.now() + 45000;
-  while (Date.now() < deadline) {
+  const headers = { authorization: auth };
+  const deadline = now() + timeoutMs;
+  let readySince;
+  let latest = "Plugin API has not responded";
+  let diagnosticCollected = false;
+  let diagnostic = "";
+  while (now() < deadline) {
     if (signal.aborted) throw Error("Native probe interrupted");
     if (child.exitCode !== null || child.signalCode !== null) {
       throw Error(`OpenCode 2 exited before becoming ready.\n${getLog()}`);
     }
     try {
-      const response = await fetch(`${url}/api/plugin`, {
-        headers: { authorization: auth },
+      const response = await fetcher(`${url}/api/plugin`, {
+        headers,
         signal: AbortSignal.timeout(1500),
       });
-      if (response.ok) {
-        const plugins = await response.json();
-        const foa = plugins?.data?.find?.((item) => item.id === SERVICE_ID);
-        if (foa?.state?.status === "active") return;
-        if (foa?.state?.status === "failed") throw Error(`FOA setup failed: ${foa.state.error ?? "unknown error"}`);
-      } else if (response.status === 401 || response.status === 403) {
+      if (response.status === 401 || response.status === 403) {
         throw Error(`Local test-server authentication failed: HTTP ${response.status}`);
       }
+      if (!response.ok) {
+        latest = `GET /api/plugin: HTTP ${response.status}`;
+      } else {
+        const plugins = await response.json();
+        if (!Array.isArray(plugins?.data)) throw Error("Invalid plugin.list response");
+        const foa = plugins.data.find((item) => item?.id === SERVICE_ID);
+        if (foa?.state?.status === "active") return;
+        if (foa?.state?.status === "failed") {
+          throw Error(`FOA setup failed: ${JSON.stringify(foa.state.error ?? "unknown error")}`);
+        }
+        latest = foa
+          ? `FOA state: ${foa.state?.status ?? "unknown"}`
+          : `FOA not registered (API location: ${plugins.location?.directory ?? "unknown"})`;
+        readySince ??= now();
+        if (expectedPluginEntry && !diagnosticCollected && now() - readySince >= 8000) {
+          diagnosticCollected = true;
+          const configResponse = await fetcher(`${url}/api/config`, {
+            headers,
+            signal: AbortSignal.timeout(1500),
+          });
+          if (configResponse.ok) {
+            const entries = await configResponse.json();
+            const paths = Array.isArray(entries)
+              ? entries.map((entry) => entry?.path).filter((path) => typeof path === "string")
+              : [];
+            diagnostic = `\nIsolated plugin entry: ${expectedPluginEntry}\nConfig sources: ${paths.join(", ") || "(none)"}`;
+          }
+        }
+      }
     } catch (error) {
-      if (/FOA setup failed|authentication failed/.test(error.message)) throw error;
+      // A temporarily unavailable HTTP API is normal during startup; host-side
+      // plugin/config errors must not be swallowed by the readiness loop.
+      if (/FOA setup failed|authentication failed|Invalid plugin.list response/.test(error.message)) {
+        throw error;
+      }
+      latest = error?.cause?.code ?? error?.message ?? String(error);
     }
-    await sleep(250);
+    await pause(intervalMs);
   }
-  throw Error(`OpenCode 2 did not activate FOA within 45 seconds.\n${getLog()}`);
+  throw Error(`OpenCode 2 did not activate FOA within ${Math.ceil(timeoutMs / 1000)} seconds.\n${latest}${diagnostic}\nServer logs:\n${getLog() || "(no logs)"}`);
 }
 
 function buildPackage() {
-  const result = spawnSync("npm", ["run", "build"], {
+  // Windows .cmd shims otherwise require shell:true, which triggers DEP0190.
+  const command = process.platform === "win32" ? (process.env.ComSpec || "cmd.exe") : "npm";
+  const args = process.platform === "win32" ? ["/d", "/s", "/c", "npm run build"] : ["run", "build"];
+  const result = spawnSync(command, args, {
     cwd: ROOT,
     stdio: "inherit",
-    shell: process.platform === "win32",
     windowsHide: true,
   });
   if (result.error) throw result.error;
@@ -135,6 +190,7 @@ export async function runAutoV2Probe(options = {}, dependencies = {}) {
   try {
     await mkdir(workDirectory, { recursive: true });
     await createProbeFixture(configHome);
+    const expectedPluginEntry = await writeProbePluginEntry(join(configHome, "opencode"));
     const port = await reservePort();
     const url = `http://127.0.0.1:${port}`;
     const env = {
@@ -144,19 +200,22 @@ export async function runAutoV2Probe(options = {}, dependencies = {}) {
       XDG_CACHE_HOME: join(temp, "cache"),
       XDG_STATE_HOME: join(temp, "state"),
       OPENCODE_CONFIG_DIR: join(configHome, "opencode"),
-      OPENCODE_CONFIG_CONTENT: JSON.stringify({ plugins: [{ package: ROOT }] }),
       OPENCODE_PASSWORD: password,
     };
+    // Do not let parent-shell config injection or pure mode override the fixture.
+    for (const name of ["OPENCODE_CONFIG", "OPENCODE_CONFIG_CONTENT", "OPENCODE_DISABLE_PROJECT_CONFIG", "OPENCODE_PURE"]) {
+      delete env[name];
+    }
     let output = "";
     child = (dependencies.spawn ?? spawn)(executable,
-      ["serve", "--hostname", "127.0.0.1", "--port", String(port)],
+      ["--print-logs", "--log-level", "warn", "serve", "--hostname", "127.0.0.1", "--port", String(port)],
       { cwd: workDirectory, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
     const collect = (chunk) => { output = (output + chunk.toString()).slice(-12000); };
     child.stdout?.on("data", collect);
     child.stderr?.on("data", collect);
     child.on("error", collect);
     if (!child.pid) throw Error(`OpenCode 2 process could not start: ${executable}`);
-    await (dependencies.waitActive ?? awaitActive)(url, password, child, () => output.replaceAll(password, "[redacted]"), abort.signal);
+    await (dependencies.waitActive ?? awaitActive)(url, password, child, () => output.replaceAll(password, "[redacted]"), abort.signal, { expectedPluginEntry });
     const count = await (dependencies.probe ?? runV2Probe)(
       { url, reload: options.reload ?? true },
       { password, configHome },

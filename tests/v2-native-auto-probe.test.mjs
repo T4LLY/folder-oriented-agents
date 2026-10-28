@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { PassThrough } from "node:stream";
 import test from "node:test";
 import {
-  createProbeFixture, findV2Executable, parseAutoArgs, runAutoV2Probe,
+  awaitActive, createProbeFixture, findV2Executable, parseAutoArgs, runAutoV2Probe,
 } from "../scripts/probe-opencode-v2-auto.mjs";
 import { loadHierarchy } from "../dist/hierarchy/loader.js";
 
@@ -38,13 +39,18 @@ test("isolated probe creates a three-level hierarchy and removes everything on s
     spawn(_binary, args, { cwd, env }) {
       workDir = cwd;
       configDir = env.XDG_CONFIG_HOME;
-      assert.equal(args[0], "serve");
+      assert.deepEqual(args.slice(0, 4), ["--print-logs", "--log-level", "warn", "serve"]);
       assert.equal(env.OPENCODE_CONFIG_DIR, join(configDir, "opencode"));
-      assert.equal(JSON.parse(env.OPENCODE_CONFIG_CONTENT).plugins[0].package.endsWith("foa_auto_probe_work"), true);
+      const pluginEntry = readFileSync(join(configDir, "opencode", "plugins", "folder-oriented-agents.js"), "utf8");
+      const uri = pathToFileURL(join(resolve(import.meta.dirname, ".."), "dist", "index.js")).href;
+      assert.equal(pluginEntry, `export { default } from ${JSON.stringify(uri)};\n`);
+      assert.equal(existsSync(join(workDir, "opencode.jsonc")), false);
+      assert.equal(env.OPENCODE_CONFIG_CONTENT, undefined);
       assert.equal(env.OPENCODE_PASSWORD.length, 64);
       return fakeChild();
     },
-    async waitActive(_url, password, _child, _log, signal) {
+    async waitActive(_url, password, _child, _log, signal, { expectedPluginEntry }) {
+      assert.equal(expectedPluginEntry, join(configDir, "opencode", "plugins", "folder-oriented-agents.js"));
       assert.equal(password.length, 64);
       assert.equal(signal.aborted, false);
       assert.equal(existsSync(workDir), true);
@@ -78,4 +84,40 @@ test("isolated probe cleans up if host verification fails", async () => {
   }), /bad registry/);
   assert.equal(stopped, true);
   assert.equal(existsSync(workDir), false);
+});
+
+
+test("native startup reports discovered plugin entry and config sources on timeout", async () => {
+  const child = fakeChild();
+  let elapsed = 0;
+  const pluginEntry = join(tmpdir(), "isolated-config", "opencode", "plugins", "folder-oriented-agents.js");
+  await assert.rejects(awaitActive("http://127.0.0.1:9999", "test-password", child, () => "host stderr", new AbortController().signal, {
+    expectedPluginEntry: pluginEntry,
+    now: () => elapsed,
+    pause: async (duration) => { elapsed += duration; },
+    intervalMs: 1000,
+    timeoutMs: 11000,
+    fetcher: async (url) => url.endsWith("/api/config")
+      ? Response.json([{ type: "document", path: join(tmpdir(), "other", "opencode.jsonc") }])
+      : Response.json({ location: { directory: join(tmpdir(), "isolated-project") }, data: [{ id: "opencode.agent", state: { status: "active" } }] }),
+  }), (err) => {
+    assert.match(err.message, /Isolated plugin entry: .*folder-oriented-agents\.js/);
+    assert.match(err.message, /Config sources: .*opencode\.jsonc/);
+    return true;
+  });
+  assert.equal(elapsed, 11000);
+});
+
+test("native startup reports plugin setup failure rather than 45-second timeout", async () => {
+  const child = fakeChild();
+  await assert.rejects(awaitActive("http://127.0.0.1:9999", "test-password", child, () => "host stderr", new AbortController().signal, {
+    fetcher: async () => Response.json({ data: [{ id: "folder-oriented-agents", state: { status: "failed", error: "missing preset" } }] }),
+  }), /FOA setup failed:.*missing preset/);
+});
+
+test("native startup succeeds when active FOA appears in plugin registry", async () => {
+  const child = fakeChild();
+  await awaitActive("http://127.0.0.1:9999", "test-password", child, () => "", new AbortController().signal, {
+    fetcher: async () => Response.json({ data: [{ id: "folder-oriented-agents", state: { status: "active" } }] }),
+  });
 });
