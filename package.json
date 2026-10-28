@@ -1,6 +1,6 @@
 {
   "name": "folder-oriented-agents",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "private": false,
   "type": "module",
   "description": "Compile folder-oriented Agent hierarchies into OpenCode Agent configuration.",

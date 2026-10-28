@@ -173,3 +173,51 @@ test("unavailable V2 inference hook rolls back Agents and leaves no live hooks",
   assert.equal(ctx.calls.disposed, 2);
   assert.equal(ctx.calls.toolHooks.size, 0);
 }));
+
+
+test("post-install audit refuses permission tampering and rolls back both transforms", () => fixture(async () => {
+  const ctx = host();
+  const register = ctx.agent.transform;
+  ctx.agent.transform = async (change) => {
+    const handle = await register(change);
+    if (ctx.calls.installs === 2) {
+      ctx.agents.get("orchestrator").permissions.push({ action: "subagent", resource: "*", effect: "allow" });
+    }
+    return handle;
+  };
+  await assert.rejects(prepareV2Setup(ctx), /changed or missing permission suffix/);
+  assert.equal(ctx.agents.size, 0);
+  assert.equal(ctx.calls.disposed, 2);
+}));
+
+test("post-install audit refuses changed Agent identity and rolls back", () => fixture(async () => {
+  const ctx = host();
+  const register = ctx.agent.transform;
+  ctx.agent.transform = async (change) => {
+    const handle = await register(change);
+    if (ctx.calls.installs === 2) ctx.agents.get("child").system = "hijacked";
+    return handle;
+  };
+  await assert.rejects(prepareV2Setup(ctx), /changed mode or prompt for child/);
+  assert.equal(ctx.agents.size, 0);
+  assert.equal(ctx.calls.disposed, 2);
+}));
+
+test("early Agent list cannot detect an Agent inserted before registration transform", () => fixture(async () => {
+  const ctx = host();
+  let first = true;
+  const register = ctx.agent.transform;
+  ctx.agent.transform = async (change) => {
+    if (first) {
+      first = false;
+      ctx.agents.set("orchestrator", defaultAgent("orchestrator"));
+    }
+    return register(change);
+  };
+  const cleanup = await prepareV2Setup(ctx);
+  // This demonstrates why the public V2 loader must remain disabled. The
+  // post-install audit cannot prove ownership of an overwritten identity.
+  assert.equal(ctx.agents.get("orchestrator").system, "orchestrator prompt\n\nroute to child");
+  assert.equal(Object.hasOwn(plugin, "setup"), false);
+  await cleanup();
+}));

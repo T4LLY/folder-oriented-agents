@@ -53,6 +53,14 @@ Remove the total 1,200 nonblank-LOC gate, 700-1,050 recommendation, and LOC-base
 
 Phase 2 updates FOA to OVA `^0.4.4` and prepares registration definitions without publicly activating V2. The audit checks that only the approved runtime dependency names exist, `@opencode-ai/plugin` uses `*`, and package-lock agrees with package.json. V2 support remains unclaimed until real-host tests verify Agent visibility, permissions, delegations, depth, inference cancellation, reload, and V1 regressions. Do not treat fakes or config compile-only tests as E2E evidence.
 
+### Phase 5: Observable V2 activation verification and release gate
+
+`opencode/v2-activation-audit` reads the V2 Promise Agent list after OVA setup and before the inference gate opens. It requires the compiled FOA Agent IDs, selected fields, explicit request settings, and the exact ordered permission suffix to be present. Audit failure disposes the successful OVA setup, leaving FOA inactive; a cleanup failure is reported together with the original failure. The check is read-only and does not reimplement permission enforcement.
+
+This is **not** proof of collision ownership or authorization stability. OVA 0.4.4 acquires its `existingAgentIDs` snapshot before registering an Agent transform, and subsequently installs another transform for permission rules. A colliding Agent introduced between that snapshot and the registration transform can still be overwritten. A later independent transform may replace the FOA Agent or append a permissive rule after the audit. The current public OpenCode 2 transform contract allows replay in registration order and does not promise FOA exclusive namespace ownership. Do not export V2 `setup` or mark 5.1/5.2/5.3 complete on the basis of these tests.
+
+Native OpenCode 1/2 E2E, host configuration ordering, conflict on reload, delegation/depth, model-setting parity, and cleanup still require the **actual binaries**. `docs/opencode-v2-phase5-verification.md` records the precise acceptance criteria and source links. The package advances to version `0.0.4` for the additional verification and safety behavior, but release tagging remains blocked pending native verification.
+
 ## Decisions Not Yet Approved
 
 - V2 semantics for a standalone `variant` without `model`.

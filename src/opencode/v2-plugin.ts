@@ -11,6 +11,7 @@ import { planHierarchyAgents } from "../hierarchy/agent-plan.js";
 import { loadHierarchy } from "../hierarchy/loader.js";
 import { createResourceBindings } from "./resource-hooks.js";
 import { planV2AgentBindings } from "./v2-permission.js";
+import { auditV2Activation } from "./v2-activation-audit.js";
 
 const SERVICE_NAME = "folder-oriented-agents";
 
@@ -50,8 +51,10 @@ export async function prepareV2Setup(context: unknown): Promise<Cleanup | void> 
     bindings: { ...agentBindings, ...resources },
   });
 
+  let cleanup: Cleanup | void = undefined;
   try {
-    const cleanup = await module.setup(context);
+    cleanup = await module.setup(context);
+    await auditV2Activation(context, plans);
     active = true;
     return async () => {
       active = false;
@@ -59,6 +62,13 @@ export async function prepareV2Setup(context: unknown): Promise<Cleanup | void> 
     };
   } catch (error) {
     active = false;
+    // Audit failures after successful setup must dispose every committed transform.
+    try {
+      await cleanup?.();
+    } catch (rollbackError) {
+      await resources?.lifecycleCleanup?.();
+      throw new AggregateError([error, rollbackError], "V2 setup and rollback failed");
+    }
     // Setup may fail before OVA acquires ownership of this resource.
     await resources?.lifecycleCleanup?.();
     throw error;

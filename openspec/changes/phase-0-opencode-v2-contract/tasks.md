@@ -30,8 +30,9 @@
 - [x] 4.2 Stop V1 depth mutation and add regression tests for absent/smaller/larger host-owned values. V2 depth remains OpenCode-owned; native enforcement is deferred to Phase 5.
 - [x] 4.3 Preserve the V1 loader surface and resource lifecycle; mock-test V2 successful setup, initial collision, staged transform failure/rollback, limiter blocking and disposal. Real-host lifecycle and replay remain Phase 5 gates.
 
-## 5. Phase 5 — Real-host verification and release (future)
+## 5. Phase 5 — Real-host verification and release (in progress)
 
-- [ ] 5.1 Test OpenCode 1 and OpenCode 2 (including native nested delegation, collisions, restart/replay, depth restrictions, and inference limits).
+- [x] 5.0 Add a read-only effective-Agent/permission audit after V2 setup and reject/rollback malformed states; prove with unit regression tests that the early collision snapshot remains insufficient.
+- [ ] 5.1 Test OpenCode 1 and OpenCode 2 (including native nested delegation, collisions, restart/replay, depth restrictions, and inference limits). Actual host binaries are unavailable in the patch-building environment, and V2 activation remains disabled for safety.
 - [ ] 5.2 Finalize remaining host-specific setting decisions with approval; never silently weaken semantics.
-- [ ] 5.3 Run CI and OpenSpec strict validation, update README and finalize release tagging after feature completion (package version advances to 0.0.1 in Phase 2, 0.0.2 in Phase 3, and 0.0.3 in Phase 4).
+- [ ] 5.3 Run CI with the published runtime dependencies and OpenSpec strict validation, update README and finalize release tagging only after native feature verification. Version 0.0.4 represents partial Phase 5 verification, not V2 support.
