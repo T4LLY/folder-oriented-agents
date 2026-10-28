@@ -76,8 +76,8 @@ function assertPermission(value: unknown): void {
   if (!isPlainObject(value)) {
     fail("settings.json permission must use OpenCode allow/ask/deny rules");
   }
-  if (Object.hasOwn(value, "task")) {
-    fail("settings.json permission.task is reserved for filesystem topology");
+  for (const name of ["task", "subagent"]) {
+    if (Object.hasOwn(value, name)) fail(`settings.json permission.${name} is reserved for filesystem topology`);
   }
 
   for (const [key, rule] of Object.entries(value)) {

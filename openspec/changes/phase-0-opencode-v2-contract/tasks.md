@@ -19,10 +19,10 @@
 - [ ] 2.2 Install complete FOA Agent plans through OVA V2 `agentRegistration` with effective collision verification. Mapping and snapshot preflight are prepared and unit tested; host-wide collision/replay guarantee is not yet demonstrated, so V2 setup remains unexported.
 - [x] 2.3 Preserve source settings in V2 Agent definitions; block unapproved standalone-variant handling instead of dropping semantics. Host-level request-setting parity remains Phase 5 verification.
 
-## 3. Phase 3 — V2 permissions and activation safety (future)
+## 3. Phase 3 — V2 permissions and activation safety
 
-- [ ] 3.1 Translate delegation/other permissions with ordered rule preservation and deny-by-default direct-child control.
-- [ ] 3.2 Verify fail-closed behavior under missing Agents, collision, transform replay, and partial setup failure.
+- [x] 3.1 Translate delegation/other permissions with ordered rule preservation and deny-by-default direct-child control; prepare both capability bindings before host mutation, without exposing V2 setup.
+- [ ] 3.2 Verify fail-closed behavior under missing Agents, collision, transform replay, and partial setup failure. Pure preflight/missing-child/alias-conflict tests pass, but actual host registration/replay atomicity remains unverified; V2 setup stays disabled.
 
 ## 4. Phase 4 — V1/V2 plugin integration and depth ownership (future)
 
@@ -34,4 +34,4 @@
 
 - [ ] 5.1 Test OpenCode 1 and OpenCode 2 (including native nested delegation, collisions, restart/replay, depth restrictions, and inference limits).
 - [ ] 5.2 Finalize remaining host-specific setting decisions with approval; never silently weaken semantics.
-- [ ] 5.3 Run CI and OpenSpec strict validation, update README and finalize release tagging after feature completion (package version advances to 0.0.1 in Phase 2).
+- [ ] 5.3 Run CI and OpenSpec strict validation, update README and finalize release tagging after feature completion (package version advances to 0.0.1 in Phase 2 and 0.0.2 in Phase 3).

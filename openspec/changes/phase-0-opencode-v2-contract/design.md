@@ -25,6 +25,14 @@ OVA 0.4.4 obtains `existingAgentIDs` from `agent.list()` before registering a tr
 
 Version 0.0.1 records this additive feature stage; release tagging remains contingent on the Phase 5 verification rather than implying V2 support now.
 
+### Phase 3: Complete V2 permission plans without enabling setup
+
+`opencode/v2-permission` converts the already validated Agent-plan permission data into OVA `AgentPermissionRulesByAgent` without altering preset sources or V1 rendering. V2 `bash` becomes `shell` at this host boundary; action-form permissions use an all-action `*` rule. Pattern entries retain their input order. If `bash` and `shell` both appear in one settings object, the resulting V2 namespace collides, so planning rejects the input instead of merging ambiguous policies. Explicit `permission.task` and `permission.subagent` remain forbidden as topology-controlled namespaces.
+
+For every Agent, append the V2 `subagent` permission group **after** source groups with `* deny` followed by exact allows for direct-child IDs only; no child means deny-all. This ordering is significant because OVA appends consumer rules after native defaults and the host chooses the last matching permission rule. Planning checks that all referenced child IDs exist and constructs registration and permission bindings together before they can reach a host transform.
+
+Version 0.0.2 records this additional preparatory feature; tagging still awaits final real-host verification. All Phase 3 changes are preparatory. OVA's registration and permission transforms are separate, and a competing Agent can appear after an early `agent.list()` snapshot or during replay. No FOA V2 `setup` entrypoint is exported, so no partially authorized V2 namespace can become an advertised integration. The remaining Phase 3.2 host-wide collision/replay and partial-install guarantees require the actual OpenCode 2 runtime; simulated rule-order checks are not evidence of native enforcement.
+
 ### Preserve settings semantics
 
 V1 input allowlist remains unchanged, including existing standalone `variant` support. OVA's shared `AgentModelSelection` requires an explicit model for the variant. The V2 standalone variant case remains a blocking, user-visible contract decision; no inferred model, dropped variant, or silent downgrade is approved. Similarly, provider-specific request settings and V1 permission namespaces require verified host equivalents. `task`/`subagent` and `bash`/`shell` translation occurs at the host boundary, not by rewriting preset data. The ordered rule semantics must be tested against the native host.

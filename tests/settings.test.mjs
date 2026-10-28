@@ -71,9 +71,11 @@ test("rejects reserved, deprecated, legacy, and unknown top-level fields", () =>
   }
 });
 
-test("rejects permission.task because topology owns it", () => {
+test("rejects permission.task and permission.subagent because topology owns them", () => {
   expectInvalid({ permission: { task: "allow" } }, /permission\.task/);
   expectInvalid({ permission: { task: { explorer: "allow" } } }, /permission\.task/);
+  expectInvalid({ permission: { subagent: "allow" } }, /permission\.subagent/);
+  expectInvalid({ permission: { subagent: { tracer: "allow" } } }, /permission\.subagent/);
 });
 
 test("validates OpenCode permission action and granular rule shapes", () => {

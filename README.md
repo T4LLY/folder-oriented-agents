@@ -12,7 +12,7 @@ The optional inference limiter is wired through `@t4lly/opencode-version-adapter
 
 ## Current implementation phase
 
-Phase 0 — OpenCode 2 contract preparation; implementation remains V1-only. See `openspec/changes/phase-0-opencode-v2-contract/`.
+Phase 3 — V2 Agent and ordered permission plans are prepared through OVA 0.4.4; V2 setup stays disabled pending effective collision/replay verification. See `openspec/changes/phase-0-opencode-v2-contract/`.
 
 The Version 3 production implementation contains only plugin/config validation, filesystem hierarchy compilation, OpenCode config integration, and the optional inference-only limiter. Former custom delegation, Task state, hierarchy scheduling, persistence, Host adapters, diagnostics, runtime databases, dynamic hierarchy prompt injection, legacy config loading, and `p-queue` are intentionally absent.
 

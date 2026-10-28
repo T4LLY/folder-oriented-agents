@@ -34,3 +34,28 @@ V2 FOA MUST use OVA Agent registration and permission capabilities, and MUST NOT
 - **WHEN** OVA fails to apply the required ordered rules
 - **THEN** FOA remains inactive
 - **AND** no partially initialized V2 integration is declared supported
+
+### Requirement: V2 Permission Plans Preserve Ordering And Topology Authority
+FOA MUST translate validated permission groups into OVA's ordered permission representation before installing native transforms. V2 MUST translate `bash` to `shell` without modifying the underlying preset data. When both source `bash` and `shell` normalize to one V2 namespace, FOA MUST reject planning rather than reorder, discard, or silently merge permissions. V2 topology-generated `subagent` authorization MUST be appended last, containing `* deny` followed by exact allows for direct children.
+
+#### Scenario: Wildcard deny with direct-child exception
+- **GIVEN** orchestrator's validated permission is the action-form `deny`
+- **AND** explorer is its direct child while tracer is only its grandchild
+- **WHEN** V2 permission rules are prepared
+- **THEN** wildcard deny precedes the topology-generated `subagent` group
+- **AND** the `subagent` group's last matching rule allows explorer but denies tracer
+
+#### Scenario: Both legacy bash and native shell permissions are supplied
+- **GIVEN** one settings object has `permission.bash` and `permission.shell`
+- **WHEN** V2 permission rules are planned
+- **THEN** planning fails before any native transform is installed
+- **AND** FOA does not choose which source rule wins
+
+### Requirement: V2 Capability Preparation Is All-Or-Nothing
+FOA MUST complete validation of Agent definitions, required direct-child Agent references, and per-Agent permission groups before returning OVA registration and permission bindings. These preparatory bindings MUST NOT start V2 setup while effective host namespace collisions or replay ordering cannot be guaranteed.
+
+#### Scenario: A direct child is missing from the planned namespace
+- **GIVEN** an Agent plan lists a direct child absent from all Agent definitions
+- **WHEN** FOA prepares both V2 capability bindings
+- **THEN** preparation fails with an explicit missing-child error
+- **AND** neither registration nor permission transforms are installed
