@@ -77,7 +77,7 @@ test("exports the OpenCode PluginModule entrypoint and loads without startup SDK
       assert.equal(config.agent.orchestrator.mode, "primary");
       assert.equal(config.agent.orchestrator.prompt, "root prompt");
       assert.deepEqual(config.agent.orchestrator.permission.task, { "*": "deny" });
-      assert.equal(config.subagent_depth, 1);
+      assert.equal(Object.hasOwn(config, "subagent_depth"), false);
       assert.equal(fake.pathCalls, 0);
       assert.deepEqual(fake.logs, []);
     });
@@ -198,6 +198,7 @@ test("built plugin imports only the approved runtime adapter", () => {
   }
   assert.deepEqual(thirdParty, [
     [join("dist", "opencode", "plugin.js"), "@t4lly/opencode-version-adapter"],
+    [join("dist", "opencode", "v2-plugin.js"), "@t4lly/opencode-version-adapter"],
   ]);
 });
 

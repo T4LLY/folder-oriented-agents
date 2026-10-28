@@ -1,0 +1,66 @@
+import {
+  CAPABILITIES,
+  createOpenCodeServerPlugin,
+  type Cleanup,
+} from "@t4lly/opencode-version-adapter";
+
+import { parsePluginOptions } from "../config/options.js";
+import { getPresetPaths } from "../config/preset.js";
+import { compileHierarchyPrompts } from "../hierarchy/compiler.js";
+import { planHierarchyAgents } from "../hierarchy/agent-plan.js";
+import { loadHierarchy } from "../hierarchy/loader.js";
+import { createResourceBindings } from "./resource-hooks.js";
+import { planV2AgentBindings } from "./v2-permission.js";
+
+const SERVICE_NAME = "folder-oriented-agents";
+
+/**
+ * Prepare V2 setup through OVA without exposing it to the OpenCode loader yet.
+ * Effective Agent collision visibility and transform replay remain Phase 5 gates.
+ */
+export async function prepareV2Setup(context: unknown): Promise<Cleanup | void> {
+  const rawOptions = context !== null && typeof context === "object"
+    ? Reflect.get(context, "options")
+    : undefined;
+  const options = parsePluginOptions(rawOptions);
+  const hierarchy = compileHierarchyPrompts(
+    await loadHierarchy(getPresetPaths(options.preset).orchestratorRoot),
+  );
+  const plans = planHierarchyAgents(hierarchy);
+  const agentBindings = planV2AgentBindings(plans);
+
+  let active = false;
+  const resources = options.parallel === undefined ? undefined : createResourceBindings({
+    parallel: options.parallel,
+    agentIDs: new Set(plans.map((plan) => plan.id)),
+    isActive: () => active,
+  });
+  const module = createOpenCodeServerPlugin({
+    id: SERVICE_NAME,
+    requiredCapabilities: [
+      CAPABILITIES.serverLifecycle,
+      CAPABILITIES.agentRegistration,
+      CAPABILITIES.agentPermissionRules,
+      ...(resources === undefined ? [] : [
+        CAPABILITIES.modelRequestGate,
+        CAPABILITIES.toolBeforeExecution,
+        CAPABILITIES.hostEventDelivery,
+      ]),
+    ],
+    bindings: { ...agentBindings, ...resources },
+  });
+
+  try {
+    const cleanup = await module.setup(context);
+    active = true;
+    return async () => {
+      active = false;
+      await cleanup?.();
+    };
+  } catch (error) {
+    active = false;
+    // Setup may fail before OVA acquires ownership of this resource.
+    await resources?.lifecycleCleanup?.();
+    throw error;
+  }
+}

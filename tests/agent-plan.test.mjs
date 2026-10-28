@@ -81,7 +81,7 @@ test("V1 renderer preserves byte-for-byte field order, source settings and direc
   assert.equal(JSON.stringify(compileOpenCodeAgent(root)), JSON.stringify(expectedRoot));
   const configPlan = planOpenCodeConfig({ agent: { user: { prompt: "existing" } }, subagent_depth: 5 }, compiled);
   assert.deepEqual(Object.keys(configPlan.agent), ["user", "orchestrator", "worker"]);
-  assert.equal(configPlan.subagentDepth, 5);
+  assert.equal(Object.hasOwn(configPlan, "subagentDepth"), false);
   assert.deepEqual(configPlan.agent.worker.permission, { "*": "deny", task: { "*": "deny" } });
   assert.equal(configPlan.agent.worker.variant, "fast");
   assert.deepEqual(root.settings, before);

@@ -110,7 +110,7 @@ test("compiles known settings, defaults modes, descriptions, and direct-child ta
     });
     assert.equal(config.agent.tracer.mode, "subagent");
     assert.deepEqual(config.agent.tracer.permission.task, { "*": "deny" });
-    assert.equal(config.subagent_depth, 2);
+    assert.equal(config.subagent_depth, 1);
   } finally {
     await cleanup(result);
   }
@@ -143,7 +143,7 @@ test("normalizes scalar OpenCode permission action only as needed to add generat
   }
 });
 
-test("preserves a larger existing subagent_depth and raises a smaller one", async () => {
+test("never sets, raises, or removes host-owned subagent_depth", async () => {
   const result = await compiledFixture({}, async (paths) => {
     const child = await addChild(paths.orchestratorRoot, "child");
     await addChild(child, "leaf");
@@ -156,7 +156,11 @@ test("preserves a larger existing subagent_depth and raises a smaller one", asyn
 
     const smaller = { subagent_depth: 0 };
     installOpenCodeConfig(smaller, result.compiled);
-    assert.equal(smaller.subagent_depth, 2);
+    assert.equal(smaller.subagent_depth, 0);
+
+    const absent = {};
+    installOpenCodeConfig(absent, result.compiled);
+    assert.equal(Object.hasOwn(absent, "subagent_depth"), false);
   } finally {
     await cleanup(result);
   }
@@ -220,7 +224,7 @@ test("planning is side-effect free and returns a complete next config snapshot",
     const plan = planOpenCodeConfig(config, result.compiled);
 
     assert.deepEqual(config, before);
-    assert.equal(plan.subagentDepth, 4);
+    assert.equal(Object.hasOwn(plan, "subagentDepth"), false);
     assert.deepEqual(Object.keys(plan.agent), ["user", "orchestrator", "worker"]);
   } finally {
     await cleanup(result);

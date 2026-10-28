@@ -24,14 +24,14 @@
 - [x] 3.1 Translate delegation/other permissions with ordered rule preservation and deny-by-default direct-child control; prepare both capability bindings before host mutation, without exposing V2 setup.
 - [ ] 3.2 Verify fail-closed behavior under missing Agents, collision, transform replay, and partial setup failure. Pure preflight/missing-child/alias-conflict tests pass, but actual host registration/replay atomicity remains unverified; V2 setup stays disabled.
 
-## 4. Phase 4 — V1/V2 plugin integration and depth ownership (future)
+## 4. Phase 4 — V1/V2 plugin integration and depth ownership
 
-- [ ] 4.1 Wire OVA inference gating, before-tool, event and lifecycle semantics without a custom Task runtime.
-- [ ] 4.2 Stop FOA depth mutation on the V1 path and verify OpenCode-owned depth on both generations.
-- [ ] 4.3 Preserve V1 support and host initialization/disposal behavior.
+- [x] 4.1 Compose private V2 setup through OVA Agent registration, permissions, inference gating, before-tool, events and lifecycle. This is testable but intentionally not exported as an OpenCode V2 `setup` until Phase 5 validates host collision/replay guarantees.
+- [x] 4.2 Stop V1 depth mutation and add regression tests for absent/smaller/larger host-owned values. V2 depth remains OpenCode-owned; native enforcement is deferred to Phase 5.
+- [x] 4.3 Preserve the V1 loader surface and resource lifecycle; mock-test V2 successful setup, initial collision, staged transform failure/rollback, limiter blocking and disposal. Real-host lifecycle and replay remain Phase 5 gates.
 
 ## 5. Phase 5 — Real-host verification and release (future)
 
 - [ ] 5.1 Test OpenCode 1 and OpenCode 2 (including native nested delegation, collisions, restart/replay, depth restrictions, and inference limits).
 - [ ] 5.2 Finalize remaining host-specific setting decisions with approval; never silently weaken semantics.
-- [ ] 5.3 Run CI and OpenSpec strict validation, update README and finalize release tagging after feature completion (package version advances to 0.0.1 in Phase 2 and 0.0.2 in Phase 3).
+- [ ] 5.3 Run CI and OpenSpec strict validation, update README and finalize release tagging after feature completion (package version advances to 0.0.1 in Phase 2, 0.0.2 in Phase 3, and 0.0.3 in Phase 4).

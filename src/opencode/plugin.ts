@@ -58,9 +58,7 @@ async function createV1ResourceHooks(
     bindings,
   });
 
-  // OpenCode v2 is intentionally not exported yet. FOA's config activation still
-  // uses the v1 config hook because the shared adapter cannot currently preserve
-  // every FOA config semantic (notably standalone variant plus subagent_depth).
+  // V1 retains the public config hook; V2 registration is prepared separately.
   const hooks = (await adapter.server(input, rawOptions)) as ResourceHooks;
   return {
     "chat.params": hooks["chat.params"],

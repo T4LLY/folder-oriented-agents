@@ -24,15 +24,8 @@ type ConfigHookInput = Parameters<NonNullable<Hooks["config"]>>[0];
 type ConfigAgentMap = NonNullable<ConfigHookInput["agent"]>;
 type ConfigAgent = Exclude<ConfigAgentMap[string], undefined>;
 
-// The public plugin hook type may lag core config fields such as `subagent_depth`
-// even when OpenCode reads them at runtime. Keep that drift isolated here.
-type ConfigWithSubagentDepth = ConfigHookInput & {
-  subagent_depth?: number;
-};
-
 export interface OpenCodeConfigPlan {
   readonly agent: Record<string, HookSafeAgentConfig | ConfigAgent | undefined>;
-  readonly subagentDepth: number;
 }
 
 function fail(message: string): never {
@@ -64,22 +57,15 @@ export function planOpenCodeConfig(config: ConfigHookInput, hierarchy: CompiledH
     nextAgents[plan.id] = renderV1Agent(plan);
   }
 
-  const currentDepth = (config as ConfigWithSubagentDepth).subagent_depth ?? 1;
-  const subagentDepth = Math.max(currentDepth, hierarchy.maxDepth);
-
   return Object.freeze({
     agent: nextAgents,
-    subagentDepth,
   });
 }
 
 export function installOpenCodeConfig(config: ConfigHookInput, hierarchy: CompiledHierarchy): void {
   const plan = planOpenCodeConfig(config, hierarchy);
-  const mutable = config as ConfigWithSubagentDepth;
-
-  // Validation and all derived data are complete before either mutation occurs.
+  // Validation and all derived data are complete before mutation occurs.
   // The public AgentConfig permission type may lag the core permission schema,
   // so the cast stays at this public hook boundary only.
-  mutable.agent = plan.agent as ConfigAgentMap;
-  mutable.subagent_depth = plan.subagentDepth;
+  config.agent = plan.agent as ConfigAgentMap;
 }

@@ -6,11 +6,11 @@ FOA keeps filesystem parsing, `order.json`, prompts, topology, collision policy,
 
 ### Phase 1: Explicit generation-neutral Agent plans
 
-`hierarchy/agent-plan` derives readonly ordered Agent plans from the already compiled static hierarchy: mode defaults, compiled prompts and descriptions, validated `settings.json` values, and exact direct-child topology. The plans do not contain `task`, `subagent`, or a permission namespace selected for a host generation. `opencode/v1-agent` alone renders validated settings plus topology into V1 `permission.task` and V1 Agent shape. `opencode/compile-config` retains V1 collision and staging/installation behavior, including its legacy depth mutation until Phase 4. The existing `compileOpenCodeAgent` export remains compatible.
+`hierarchy/agent-plan` derives readonly ordered Agent plans from the already compiled static hierarchy: mode defaults, compiled prompts and descriptions, validated `settings.json` values, and exact direct-child topology. The plans do not contain `task`, `subagent`, or a permission namespace selected for a host generation. `opencode/v1-agent` alone renders validated settings plus topology into V1 `permission.task` and V1 Agent shape. `opencode/compile-config` retains V1 collision and staged installation behavior; Phase 4 removed its legacy depth mutation. The existing `compileOpenCodeAgent` export remains compatible.
 
 ### Delegate subagent depth to OpenCode
 
-The user manages V1 `subagent_depth` and V2 `experimental.subagent_depth` in OpenCode configuration, not through FOA. Compiled maximum depth is topology data only. The existing V1 depth mutation is legacy implementation and must be removed as part of the later behavioral migration, not misrepresented as already changed by Phase 0. Runtime depth behavior belongs to each OpenCode generation.
+The user manages V1 `subagent_depth` and V2 `experimental.subagent_depth` in OpenCode configuration, not through FOA. Compiled maximum depth is topology data only. Phase 4 removed the legacy V1 depth mutation; the V1 config plan and installer now modify only the Agent map. Runtime depth behavior belongs to each OpenCode generation.
 
 ### Fail closed across two native registration operations
 
@@ -32,6 +32,14 @@ Version 0.0.1 records this additive feature stage; release tagging remains conti
 For every Agent, append the V2 `subagent` permission group **after** source groups with `* deny` followed by exact allows for direct-child IDs only; no child means deny-all. This ordering is significant because OVA appends consumer rules after native defaults and the host chooses the last matching permission rule. Planning checks that all referenced child IDs exist and constructs registration and permission bindings together before they can reach a host transform.
 
 Version 0.0.2 records this additional preparatory feature; tagging still awaits final real-host verification. All Phase 3 changes are preparatory. OVA's registration and permission transforms are separate, and a competing Agent can appear after an early `agent.list()` snapshot or during replay. No FOA V2 `setup` entrypoint is exported, so no partially authorized V2 namespace can become an advertised integration. The remaining Phase 3.2 host-wide collision/replay and partial-install guarantees require the actual OpenCode 2 runtime; simulated rule-order checks are not evidence of native enforcement.
+
+### Phase 4: Prepared V2 setup and host-owned depth
+
+`opencode/v2-plugin` compiles the same selected preset and prepares the complete Agent and permission bindings before requesting OVA registration. A private `prepareV2Setup()` coordinates OVA `serverLifecycle`, `agentRegistration`, `agentPermissionRules` and, only when `parallel` is configured, `modelRequestGate`, `toolBeforeExecution`, and `hostEventDelivery`. An activation gate opens only after OVA setup succeeds; teardown closes the gate before OVA disposal. If setup fails, the gate remains closed and the limiter is disposed even if OVA did not reach its lifecycle ownership step. No custom Task runtime or additional concurrency policy is introduced.
+
+The default module deliberately keeps only its V1 `server` entrypoint. The V2 function is an internal testable preparation boundary, **not an exported OpenCode loader `setup`**. Mock Agent/editor and hook tests demonstrate composition and rollback behavior for the mocked host, but they cannot prove real-host collision visibility, replay ordering, or model-setting parity. Those remain Phase 5 gates before public V2 activation. V1's config hook no longer touches `subagent_depth`, whether the field is absent, lower, or higher than the compiled hierarchy's depth.
+
+Version 0.0.3 identifies the Phase 4 preparatory integration. Do not tag it as verified OpenCode 2 runtime support until real-host E2E passes.
 
 ### Preserve settings semantics
 

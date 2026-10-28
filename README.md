@@ -8,11 +8,11 @@ The current normative contracts are in `openspec/specs/`; `docs/folder-oriented-
 
 OpenCode v1 is supported. **OpenCode v2 is not supported yet.**
 
-The optional inference limiter is wired through `@t4lly/opencode-version-adapter` for the shared model-request, before-tool, host-event, and lifecycle capabilities. FOA config activation remains on the public v1 `config` hook for now so the existing Agent/permission/`subagent_depth` contract is preserved without pretending partial v2 support is complete.
+The optional inference limiter is wired through `@t4lly/opencode-version-adapter` for the shared model-request, before-tool, host-event, and lifecycle capabilities. FOA config activation remains on the public V1 `config` hook. The host alone owns `subagent_depth` (V1) and `experimental.subagent_depth` (V2); FOA does not set either. The private V2 setup path is assembled and mock-tested, but deliberately not exported until the real-host collision/replay guarantees are verified.
 
 ## Current implementation phase
 
-Phase 3 — V2 Agent and ordered permission plans are prepared through OVA 0.4.4; V2 setup stays disabled pending effective collision/replay verification. See `openspec/changes/phase-0-opencode-v2-contract/`.
+Phase 4 — V2 Agent registration, ordered permissions, and optional inference gating are composed through OVA 0.4.4; the V2 loader `setup` stays disabled pending effective collision/replay verification. See `openspec/changes/phase-0-opencode-v2-contract/`.
 
 The Version 3 production implementation contains only plugin/config validation, filesystem hierarchy compilation, OpenCode config integration, and the optional inference-only limiter. Former custom delegation, Task state, hierarchy scheduling, persistence, Host adapters, diagnostics, runtime databases, dynamic hierarchy prompt injection, legacy config loading, and `p-queue` are intentionally absent.
 
