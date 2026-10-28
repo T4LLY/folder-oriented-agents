@@ -36,3 +36,5 @@
 - [ ] 5.1 Run native OpenCode 1 and OpenCode 2 E2E (including nested delegation, restart/replay, depth, inference limits). Phase 5 exports V2 setup and adds a native HTTP Agent registry/reload probe; binaries are unavailable here.
 - [ ] 5.2 Finalize remaining host-specific setting decisions with approval; never silently weaken semantics.
 - [ ] 5.3 Run CI with published dependencies, OpenSpec strict validation, and actual native E2E before release tagging. Version 0.0.5 exports the V2 loader but does not claim completed native E2E.
+
+- [x] 5.4 Add a self-contained native V2 Agent registry/reload probe that starts and tears down a dedicated server, without changing user config or invoking an LLM. Unit-test fixture creation, startup environment, and cleanup on success/failure. Real-binary execution remains 5.1.

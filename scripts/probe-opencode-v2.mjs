@@ -29,16 +29,16 @@ export function parseProbeArgs(args) {
 }
 
 /** Read the live OpenCode 2 API, not OVA's in-process test fakes. */
-export async function runV2Probe(input, { fetcher = fetch, log = console.log } = {}) {
+export async function runV2Probe(input, { fetcher = fetch, log = console.log, password = process.env.OPENCODE_PASSWORD, configHome } = {}) {
   const options = parsePluginOptions(input.preset === undefined ? undefined : { preset: input.preset });
   const plans = planHierarchyAgents(compileHierarchyPrompts(
-    await loadHierarchy(getPresetPaths(options.preset).orchestratorRoot),
+    await loadHierarchy(getPresetPaths(options.preset, configHome === undefined ? process.env : { ...process.env, XDG_CONFIG_HOME: configHome }).orchestratorRoot),
   ));
   const origin = new URL(input.url);
   const headers = { accept: "application/json" };
   // Use OpenCode's existing password mechanism; never take secrets on the command line.
-  if (process.env.OPENCODE_PASSWORD) {
-    headers.authorization = `Basic ${Buffer.from(`opencode:${process.env.OPENCODE_PASSWORD}`).toString("base64")}`;
+  if (password) {
+    headers.authorization = `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}`;
   }
   const request = async (path, init = {}) => {
     const url = new URL(path, origin);

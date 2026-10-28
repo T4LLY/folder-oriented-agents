@@ -1,6 +1,6 @@
 {
   "name": "folder-oriented-agents",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "private": false,
   "type": "module",
   "description": "Compile folder-oriented Agent hierarchies into OpenCode Agent configuration.",
@@ -11,6 +11,7 @@
     "check": "npm run typecheck && npm test && npm run audit:cutover && npm run audit:final",
     "contract:opencode": "node scripts/verify-opencode-contract.mjs",
     "probe:opencode-v2": "node scripts/probe-opencode-v2.mjs",
+    "probe:opencode-v2:auto": "node scripts/probe-opencode-v2-auto.mjs",
     "audit:cutover": "node scripts/audit-cutover.mjs",
     "audit:final": "node scripts/audit-final.mjs",
     "clean": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\""

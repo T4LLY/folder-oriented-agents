@@ -1,0 +1,179 @@
+import { spawn, spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { extname, join, resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
+
+const ROOT = resolve(import.meta.dirname, "..");
+const SERVICE_ID = "folder-oriented-agents";
+
+export function parseAutoArgs(args) {
+  const options = { reload: true };
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--no-reload") options.reload = false;
+    else if (args[i] === "--executable") {
+      if (!args[i + 1] || args[i + 1].startsWith("--")) throw Error("--executable requires a file path");
+      options.executable = resolve(args[++i]);
+    } else throw Error(`Unknown argument: ${args[i]} (expected --no-reload or --executable PATH)`);
+  }
+  return options;
+}
+
+export function findV2Executable(options, { platform = process.platform, env = process.env } = {}) {
+  const executable = options.executable ?? (platform === "win32"
+    ? join(env.LOCALAPPDATA ?? "", "opencode2", "node_modules", "@opencode", "cli", "bin", "opencode.exe")
+    : "opencode2");
+  if ([".cmd", ".bat", ".ps1"].includes(extname(executable).toLowerCase())) {
+    throw Error("Use the actual OpenCode 2 executable, not a command wrapper that can override XDG_CONFIG_HOME");
+  }
+  if ((options.executable || platform === "win32") && !existsSync(executable)) {
+    throw Error(`OpenCode 2 executable not found: ${executable}. Supply --executable with the actual opencode.exe path.`);
+  }
+  return executable;
+}
+
+export async function createProbeFixture(configHome) {
+  const root = join(configHome, "opencode", SERVICE_ID, "presets", "default", "orchestrator");
+  const child = join(root, "foa-probe-child");
+  const grandchild = join(child, "foa-probe-grandchild");
+  for (const directory of [root, child, grandchild]) {
+    await mkdir(directory, { recursive: true });
+    await writeFile(join(directory, "settings.json"), "{}\n");
+    await writeFile(join(directory, "agent.md"), `Native probe: ${directory === root ? "orchestrator" : directory === child ? "child" : "grandchild"}.\n`);
+    if (directory !== root) {
+      await writeFile(join(directory, "parent.md"), "Delegate this task.\n");
+      await writeFile(join(directory, "description.md"), "Native probe child agent.\n");
+    }
+  }
+  return root;
+}
+
+async function reservePort() {
+  const server = createServer();
+  try {
+    await new Promise((resolveReady, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolveReady);
+    });
+    return server.address().port;
+  } finally {
+    await new Promise((resolveClosed) => server.close(resolveClosed));
+  }
+}
+
+export async function stopV2Server(child, { platform = process.platform } = {}) {
+  if (child.exitCode !== null || child.signalCode !== null || !child.pid) return;
+  if (platform === "win32") {
+    spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+  } else child.kill("SIGTERM");
+  await Promise.race([
+    new Promise((done) => child.once("exit", done)),
+    sleep(3000),
+  ]);
+  if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+}
+
+async function awaitActive(url, password, child, getLog, signal) {
+  const auth = `Basic ${Buffer.from(`opencode:${password}`).toString("base64")}`;
+  const deadline = Date.now() + 45000;
+  while (Date.now() < deadline) {
+    if (signal.aborted) throw Error("Native probe interrupted");
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw Error(`OpenCode 2 exited before becoming ready.\n${getLog()}`);
+    }
+    try {
+      const response = await fetch(`${url}/api/plugin`, {
+        headers: { authorization: auth },
+        signal: AbortSignal.timeout(1500),
+      });
+      if (response.ok) {
+        const plugins = await response.json();
+        const foa = plugins?.data?.find?.((item) => item.id === SERVICE_ID);
+        if (foa?.state?.status === "active") return;
+        if (foa?.state?.status === "failed") throw Error(`FOA setup failed: ${foa.state.error ?? "unknown error"}`);
+      } else if (response.status === 401 || response.status === 403) {
+        throw Error(`Local test-server authentication failed: HTTP ${response.status}`);
+      }
+    } catch (error) {
+      if (/FOA setup failed|authentication failed/.test(error.message)) throw error;
+    }
+    await sleep(250);
+  }
+  throw Error(`OpenCode 2 did not activate FOA within 45 seconds.\n${getLog()}`);
+}
+
+function buildPackage() {
+  const result = spawnSync("npm", ["run", "build"], {
+    cwd: ROOT,
+    stdio: "inherit",
+    shell: process.platform === "win32",
+    windowsHide: true,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw Error(`FOA build failed (${result.status ?? result.signal})`);
+}
+
+/** One isolated real-host run: no changes to global settings or existing servers. */
+export async function runAutoV2Probe(options = {}, dependencies = {}) {
+  const executable = findV2Executable(options);
+  const build = dependencies.build ?? buildPackage;
+  await build();
+  const { runV2Probe } = await import("./probe-opencode-v2.mjs");
+  const temp = await mkdtemp(join(tmpdir(), "foa-v2-native-"));
+  const configHome = join(temp, "config");
+  const workDirectory = join(temp, "project");
+  const password = randomBytes(32).toString("hex");
+  let child;
+  const abort = new AbortController();
+  const interrupted = () => abort.abort();
+  process.once("SIGINT", interrupted);
+  process.once("SIGTERM", interrupted);
+  try {
+    await mkdir(workDirectory, { recursive: true });
+    await createProbeFixture(configHome);
+    const port = await reservePort();
+    const url = `http://127.0.0.1:${port}`;
+    const env = {
+      ...process.env,
+      XDG_CONFIG_HOME: configHome,
+      XDG_DATA_HOME: join(temp, "data"),
+      XDG_CACHE_HOME: join(temp, "cache"),
+      XDG_STATE_HOME: join(temp, "state"),
+      OPENCODE_CONFIG_DIR: join(configHome, "opencode"),
+      OPENCODE_CONFIG_CONTENT: JSON.stringify({ plugins: [{ package: ROOT }] }),
+      OPENCODE_PASSWORD: password,
+    };
+    let output = "";
+    child = (dependencies.spawn ?? spawn)(executable,
+      ["serve", "--hostname", "127.0.0.1", "--port", String(port)],
+      { cwd: workDirectory, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    const collect = (chunk) => { output = (output + chunk.toString()).slice(-12000); };
+    child.stdout?.on("data", collect);
+    child.stderr?.on("data", collect);
+    child.on("error", collect);
+    if (!child.pid) throw Error(`OpenCode 2 process could not start: ${executable}`);
+    await (dependencies.waitActive ?? awaitActive)(url, password, child, () => output.replaceAll(password, "[redacted]"), abort.signal);
+    const count = await (dependencies.probe ?? runV2Probe)(
+      { url, reload: options.reload ?? true },
+      { password, configHome },
+    );
+    console.log(`PASS: isolated OpenCode 2 native probe (${count} Agents)`);
+    return count;
+  } finally {
+    process.off("SIGINT", interrupted);
+    process.off("SIGTERM", interrupted);
+    if (child) await (dependencies.stop ?? stopV2Server)(child);
+    await rm(temp, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  runAutoV2Probe(parseAutoArgs(process.argv.slice(2))).catch((error) => {
+    console.error(`FAIL: isolated OpenCode 2 probe: ${error.message}`);
+    process.exitCode = 1;
+  });
+}

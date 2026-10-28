@@ -60,3 +60,13 @@ FOA MUST complete validation of Agent definitions, required direct-child Agent r
 - **WHEN** FOA prepares both V2 capability bindings
 - **THEN** preparation fails with an explicit missing-child error
 - **AND** neither registration nor permission transforms are installed
+
+### Requirement: Native V2 Registry Verification Can Run In An Isolated Process
+FOA MUST provide a one-command native V2 registry and reload probe that builds the package, creates a disposable three-level hierarchy, supplies plugin configuration only to a spawned OpenCode 2 server, and verifies its live plugin and Agent registry. The probe MUST not change the user's existing OpenCode config, reuse/reload a running server, or call an LLM. It MUST stop its child process and remove the test fixture after successful and failed probes. This check MUST NOT be represented as proof of actual delegation, inference or global depth behavior.
+
+#### Scenario: Native test is launched without a configured server
+- **GIVEN** OpenCode 2 is installed but no FOA plugin is registered on an existing server
+- **WHEN** the isolated native probe is invoked
+- **THEN** it loads a temporary FOA plugin and preset in its own server process
+- **AND** it verifies the live registered Agent hierarchy and permission rules
+- **AND** it cleans up the child server and temporary config without modifying the user's normal configuration
