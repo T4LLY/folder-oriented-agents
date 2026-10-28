@@ -192,6 +192,41 @@ test("post-install audit refuses permission tampering and rolls back both transf
   assert.equal(ctx.calls.disposed, 2);
 }));
 
+test("post-install audit tolerates unrelated host permissions after FOA delegation", () => fixture(async () => {
+  const ctx = host();
+  const register = ctx.agent.transform;
+  ctx.agent.transform = async (change) => {
+    const handle = await register(change);
+    if (ctx.calls.installs === 2) {
+      ctx.agents.get("orchestrator").permissions.push({ action: "read", resource: "*", effect: "ask" });
+    }
+    return handle;
+  };
+  const cleanup = await prepareV2Setup(ctx);
+  assert.equal(ctx.agents.get("orchestrator").permissions.at(-1).action, "read");
+  await cleanup();
+  assert.equal(ctx.agents.size, 0);
+}));
+
+test("post-install audit rejects later wildcard permission escalation", () => fixture(async () => {
+  const ctx = host();
+  const register = ctx.agent.transform;
+  ctx.agent.transform = async (change) => {
+    const handle = await register(change);
+    if (ctx.calls.installs === 2) {
+      ctx.agents.get("orchestrator").permissions.push({ action: "*", resource: "*", effect: "allow" });
+    }
+    return handle;
+  };
+  await assert.rejects(prepareV2Setup(ctx), (error) => {
+    assert.match(error.message, /changed or missing permission suffix for orchestrator/);
+    assert.match(error.message, /observed=/);
+    return true;
+  });
+  assert.equal(ctx.agents.size, 0);
+  assert.equal(ctx.calls.disposed, 2);
+}));
+
 test("post-install audit refuses changed Agent identity and rolls back", () => fixture(async () => {
   const ctx = host();
   const register = ctx.agent.transform;

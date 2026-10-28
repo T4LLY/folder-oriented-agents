@@ -88,9 +88,29 @@ export async function auditV2Activation(context: unknown, plans: readonly AgentP
 
     const expected = permissions[plan.id]?.flatMap((group) =>
       group.rules.map((rule) => ({ action: group.permission, resource: rule.pattern, effect: rule.action }))) ?? [];
-    if (!Array.isArray(agent.permissions) || agent.permissions.length < expected.length ||
-        !equal(agent.permissions.slice(-expected.length), expected)) {
-      fail(`changed or missing permission suffix for ${plan.id}`);
+    const namespaces = new Set(expected.map((rule) => rule.action));
+    // Only rules for these actions (or wildcard actions) can change FOA's policy.
+    // Later host transforms may append unrelated read/edit/etc. rules without
+    // changing the last-match decisions for FOA's own permission namespaces.
+    const relevant = Array.isArray(agent.permissions)
+      ? agent.permissions.filter((value) => {
+        const rule = record(value);
+        const action = rule?.action;
+        return typeof action !== "string" || namespaces.has(action) || /[?*]/.test(action);
+      })
+      : [];
+    const tail = relevant.slice(-expected.length);
+    const matches = Array.isArray(agent.permissions) && relevant.length >= expected.length &&
+      expected.every((rule, index) => {
+        const observed = record(tail[index]);
+        return observed?.action === rule.action && observed.resource === rule.resource && observed.effect === rule.effect;
+      });
+    if (!matches) {
+      // Keep the rejected host rule sequence visible; do not silently relax
+      // topology checks or treat a later wildcard grant as harmless.
+      const observed = relevant.slice(-Math.max(expected.length, 8));
+      fail(`changed or missing permission suffix for ${plan.id}: ` +
+        `expected=${JSON.stringify(expected)} observed=${JSON.stringify(observed).slice(0, 2000)}`);
     }
   }
 }

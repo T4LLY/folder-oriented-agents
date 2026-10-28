@@ -74,6 +74,19 @@ test("native API probe checks live results and explicitly requested reload", () 
   assert.equal(messages.length, 2);
 }));
 
+test("native API probe accepts unrelated trailing rules but rejects later wildcard grants", () => fixture(async () => {
+  const plans = planHierarchyAgents(compileHierarchyPrompts(await loadHierarchy(getPresetPaths("default").orchestratorRoot)));
+  const agents = nativeAgents(plans);
+  agents[0].permissions.push({ action: "read", resource: "*", effect: "ask" });
+  const fetcher = async (url) => response(url.pathname === "/api/plugin"
+    ? { data: [{ id: "folder-oriented-agents", state: { status: "active" } }] }
+    : { data: agents });
+  assert.equal(await runV2Probe(parseProbeArgs([]), { fetcher, log() {} }), 2);
+  agents[0].permissions.push({ action: "*", resource: "*", effect: "allow" });
+  await assert.rejects(runV2Probe(parseProbeArgs([]), { fetcher, log() {} }),
+    /changed or missing permission suffix/);
+}));
+
 test("native API probe fails on missing permissions or a failing reload", () => fixture(async () => {
   const plans = planHierarchyAgents(compileHierarchyPrompts(await loadHierarchy(getPresetPaths("default").orchestratorRoot)));
   const agents = nativeAgents(plans);
