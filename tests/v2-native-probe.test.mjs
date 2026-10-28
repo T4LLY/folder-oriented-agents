@@ -86,6 +86,27 @@ test("native API probe fails on missing permissions or a failing reload", () => 
   }), /HTTP 503/);
 }));
 
+test("native API probe diagnoses a missing FOA plugin with host location and registered IDs", () => fixture(async () => {
+  const calls = [];
+  await assert.rejects(runV2Probe(parseProbeArgs([]), {
+    fetcher: async (url) => {
+      calls.push(url.pathname);
+      return response({ location: { directory: "C:/wrong-project" }, data: [
+        { id: "other-plugin", state: { status: "active" } },
+      ] });
+    },
+    log() {},
+  }), (error) => {
+    assert.match(error.message, /FOA plugin is not active: not registered/);
+    assert.match(error.message, /API location: C:\/wrong-project/);
+    assert.match(error.message, /other-plugin \(active\)/);
+    assert.match(error.message, /opencode\.jsonc/);
+    assert.match(error.message, /npm run build/);
+    return true;
+  });
+  assert.deepEqual(calls, ["/api/plugin"]);
+}));
+
 test("native API probe rejects a failed plugin state before checking Agents", () => fixture(async () => {
   await assert.rejects(runV2Probe(parseProbeArgs([]), {
     fetcher: async () => response({ data: [{ id: "folder-oriented-agents", state: { status: "failed", error: "native setup error" } }] }),

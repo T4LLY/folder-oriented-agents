@@ -69,8 +69,21 @@ export async function runV2Probe(input, { fetcher = fetch, log = console.log } =
     const plugins = await (await request("/api/plugin")).json();
     if (!Array.isArray(plugins?.data)) throw Error("Invalid native plugin.list envelope");
     const foa = plugins.data.find((entry) => entry?.id === "folder-oriented-agents");
-    if (!foa || foa.state?.status !== "active") {
-      throw Error(`FOA plugin is not active: ${foa?.state?.error ?? "not registered"}`);
+    if (!foa) {
+      const location = plugins.location?.directory ?? "(not provided by host)";
+      const registered = plugins.data.map((entry) => `${entry.id} (${entry.state?.status ?? "unknown"})`).join(", ") || "(none)";
+      const packageDirectory = resolve(process.cwd()).replaceAll("\\", "/");
+      throw Error([
+        "FOA plugin is not active: not registered",
+        `API location: ${location}`,
+        `Registered plugins: ${registered}`,
+        "Running this probe from the FOA repository does not install or activate the plugin in OpenCode 2.",
+        `Configure the server's applicable opencode.jsonc with: "plugins": [{ "package": ${JSON.stringify(packageDirectory)} }]`,
+        "Build FOA with npm run build, restart/reload the OpenCode 2 server, then rerun the probe.",
+      ].join("\n"));
+    }
+    if (foa.state?.status !== "active") {
+      throw Error(`FOA plugin is not active: ${foa.state?.error ?? foa.state?.status ?? "unknown state"}`);
     }
     const response = await request("/api/agent");
     const result = await response.json();
