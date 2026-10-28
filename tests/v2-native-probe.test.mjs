@@ -149,3 +149,77 @@ test("native API probe explains authentication failure", () => fixture(async () 
     log() {},
   }), /HTTP 401.*OPENCODE_PASSWORD/);
 }));
+
+test("native reload retries a transient empty plugin generation before validating Agents", () => fixture(async () => {
+  const plans = planHierarchyAgents(compileHierarchyPrompts(await loadHierarchy(getPresetPaths("default").orchestratorRoot)));
+  let reloaded = false;
+  let reloadReads = 0;
+  let elapsed = 0;
+  const messages = [];
+  const count = await runV2Probe(parseProbeArgs(["--reload"]), {
+    fetcher: async (url) => {
+      if (url.pathname === "/api/location/reload") {
+        reloaded = true;
+        return response(null, 204);
+      }
+      if (url.pathname === "/api/plugin") {
+        const status = reloaded && ++reloadReads < 3 ? [] : [{ id: "folder-oriented-agents", state: { status: "active" } }];
+        return response({ location: { directory: "test-project" }, data: status });
+      }
+      return response({ data: nativeAgents(plans) });
+    },
+    log: (message) => messages.push(message),
+    reloadWait: { now: () => elapsed, pause: async (ms) => { elapsed += ms; }, intervalMs: 250, timeoutMs: 1000 },
+  });
+  assert.equal(count, 2);
+  assert.equal(reloadReads, 3);
+  assert.equal(elapsed, 500);
+  assert.deepEqual(messages.map((message) => message.split(" - ")[0]), ["PASS: native agent.list", "PASS: native reload -> agent.list"]);
+}));
+
+test("native reload reports persistent empty plugin generation as a host reload failure", () => fixture(async () => {
+  const plans = planHierarchyAgents(compileHierarchyPrompts(await loadHierarchy(getPresetPaths("default").orchestratorRoot)));
+  let reloaded = false;
+  let elapsed = 0;
+  let reads = 0;
+  await assert.rejects(runV2Probe(parseProbeArgs(["--reload"]), {
+    fetcher: async (url) => {
+      if (url.pathname === "/api/location/reload") { reloaded = true; return response(null, 204); }
+      if (url.pathname === "/api/plugin") {
+        if (reloaded) reads++;
+        return response({ location: { directory: "test-project" }, data: reloaded ? [] : [{ id: "folder-oriented-agents", state: { status: "active" } }] });
+      }
+      return response({ data: nativeAgents(plans) });
+    },
+    log() {},
+    reloadWait: { now: () => elapsed, pause: async (ms) => { elapsed += ms; }, intervalMs: 100, timeoutMs: 300 },
+  }), (error) => {
+    assert.match(error.message, /reload did not restore FOA within 300ms/);
+    assert.match(error.message, /registered plugins: \(none\)/);
+    assert.match(error.message, /Initial Agent registration passed/);
+    return true;
+  });
+  assert.equal(elapsed, 300);
+  assert.equal(reads, 4);
+}));
+
+test("native reload fails immediately when the restarted FOA plugin reports an error", () => fixture(async () => {
+  const plans = planHierarchyAgents(compileHierarchyPrompts(await loadHierarchy(getPresetPaths("default").orchestratorRoot)));
+  let reloaded = false;
+  let reads = 0;
+  await assert.rejects(runV2Probe(parseProbeArgs(["--reload"]), {
+    fetcher: async (url) => {
+      if (url.pathname === "/api/location/reload") { reloaded = true; return response(null, 204); }
+      if (url.pathname === "/api/plugin") {
+        if (reloaded) reads++;
+        return response({ data: [{ id: "folder-oriented-agents", state: reloaded
+          ? { status: "failed", error: "reload setup failed" }
+          : { status: "active" } }] });
+      }
+      return response({ data: nativeAgents(plans) });
+    },
+    log() {},
+    reloadWait: { pause: async () => { throw Error("must not retry a failed setup"); } },
+  }), /reload setup failed/);
+  assert.equal(reads, 1);
+}));

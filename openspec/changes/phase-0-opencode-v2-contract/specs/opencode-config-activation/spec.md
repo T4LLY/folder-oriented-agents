@@ -70,3 +70,10 @@ FOA MUST provide a one-command native V2 registry and reload probe that builds t
 - **THEN** it loads a temporary FOA plugin and preset in its own server process
 - **AND** it verifies the live registered Agent hierarchy and permission rules
 - **AND** it cleans up the child server and temporary config without modifying the user's normal configuration
+
+#### Scenario: Native reload exposes a transient empty plugin generation
+- **GIVEN** the isolated native probe has verified registered FOA Agents before reload
+- **WHEN** `location.reload` returns while the restarted plugin generation is still absent or inactive
+- **THEN** the probe retries observing plugin activation for a bounded interval before auditing Agents
+- **AND** a failed plugin setup or invalid effective Agent permissions still fails the probe
+- **AND** a plugin generation that remains absent after the interval is reported as a native host reload failure, not as successful FOA activation

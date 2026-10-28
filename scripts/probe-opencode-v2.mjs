@@ -1,5 +1,6 @@
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { parsePluginOptions } from "../dist/config/options.js";
 import { getPresetPaths } from "../dist/config/preset.js";
@@ -9,6 +10,32 @@ import { planHierarchyAgents } from "../dist/hierarchy/agent-plan.js";
 import { auditV2Activation } from "../dist/opencode/v2-activation-audit.js";
 
 const usage = "Usage: npm run probe:opencode-v2 -- [--url http://127.0.0.1:4096] [--preset NAME] [--reload]";
+
+class ReloadPendingError extends Error {}
+
+/** A successful reload response does not guarantee that the new plugin generation is ready. */
+async function waitForReload(check, {
+  timeoutMs = 15000,
+  intervalMs = 250,
+  now = Date.now,
+  pause = sleep,
+} = {}) {
+  const deadline = now() + timeoutMs;
+  for (;;) {
+    let pending;
+    try {
+      return await check();
+    } catch (error) {
+      if (!(error instanceof ReloadPendingError)) throw error;
+      pending = error;
+    }
+    const remaining = deadline - now();
+    if (remaining <= 0) {
+      throw new Error(`OpenCode 2 reload did not restore FOA within ${timeoutMs}ms. Last plugin state: ${pending.message}. Initial Agent registration passed; check OpenCode 2 plugin-reload logs.`, { cause: pending });
+    }
+    await pause(Math.min(intervalMs, remaining));
+  }
+}
 
 export function parseProbeArgs(args) {
   const input = { url: "http://127.0.0.1:4096", reload: false };
@@ -29,7 +56,7 @@ export function parseProbeArgs(args) {
 }
 
 /** Read the live OpenCode 2 API, not OVA's in-process test fakes. */
-export async function runV2Probe(input, { fetcher = fetch, log = console.log, password = process.env.OPENCODE_PASSWORD, configHome } = {}) {
+export async function runV2Probe(input, { fetcher = fetch, log = console.log, password = process.env.OPENCODE_PASSWORD, configHome, reloadWait } = {}) {
   const options = parsePluginOptions(input.preset === undefined ? undefined : { preset: input.preset });
   const plans = planHierarchyAgents(compileHierarchyPrompts(
     await loadHierarchy(getPresetPaths(options.preset, configHome === undefined ? process.env : { ...process.env, XDG_CONFIG_HOME: configHome }).orchestratorRoot),
@@ -65,13 +92,14 @@ export async function runV2Probe(input, { fetcher = fetch, log = console.log, pa
     }
     return response;
   };
-  const inspect = async (stage) => {
+  const inspect = async (stage, duringReload = false) => {
     const plugins = await (await request("/api/plugin")).json();
     if (!Array.isArray(plugins?.data)) throw Error("Invalid native plugin.list envelope");
     const foa = plugins.data.find((entry) => entry?.id === "folder-oriented-agents");
     if (!foa) {
       const location = plugins.location?.directory ?? "(not provided by host)";
       const registered = plugins.data.map((entry) => `${entry.id} (${entry.state?.status ?? "unknown"})`).join(", ") || "(none)";
+      if (duringReload) throw new ReloadPendingError(`FOA absent (API location: ${location}; registered plugins: ${registered})`);
       const packageDirectory = resolve(process.cwd()).replaceAll("\\", "/");
       throw Error([
         "FOA plugin is not active: not registered",
@@ -83,6 +111,9 @@ export async function runV2Probe(input, { fetcher = fetch, log = console.log, pa
       ].join("\n"));
     }
     if (foa.state?.status !== "active") {
+      if (duringReload && foa.state?.status !== "failed") {
+        throw new ReloadPendingError(`FOA status: ${foa.state?.status ?? "unknown"}`);
+      }
       throw Error(`FOA plugin is not active: ${foa.state?.error ?? foa.state?.status ?? "unknown state"}`);
     }
     const response = await request("/api/agent");
@@ -93,7 +124,7 @@ export async function runV2Probe(input, { fetcher = fetch, log = console.log, pa
   await inspect("native agent.list");
   if (input.reload) {
     await request("/api/location/reload", { method: "POST" });
-    await inspect("native reload -> agent.list");
+    await waitForReload(() => inspect("native reload -> agent.list", true), reloadWait);
   }
   return plans.length;
 }
