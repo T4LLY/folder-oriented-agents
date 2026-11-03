@@ -222,10 +222,20 @@ export async function runAutoV2Probe(options = {}, dependencies = {}) {
     child.on("error", collect);
     if (!child.pid) throw Error(`OpenCode 2 process could not start: ${executable}`);
     await (dependencies.waitActive ?? awaitActive)(url, password, child, () => output.replaceAll(password, "[redacted]"), abort.signal, { expectedPluginEntry });
-    const count = await (dependencies.probe ?? runV2Probe)(
-      { url, reload: options.reload ?? true },
-      { password, configHome, prepareReload: markReloadGeneration },
-    );
+    // SIGINT/SIGTERM are intercepted for cleanup, so the probe must also observe them.
+    const interruptedProbe = new Promise((_resolve, reject) => {
+      const stop = () => reject(Error("Native probe interrupted"));
+      if (abort.signal.aborted) stop();
+      else abort.signal.addEventListener("abort", stop, { once: true });
+    });
+    interruptedProbe.catch(() => {});
+    const count = await Promise.race([
+      (dependencies.probe ?? runV2Probe)(
+        { url, reload: options.reload ?? true },
+        { password, configHome, prepareReload: markReloadGeneration },
+      ),
+      interruptedProbe,
+    ]);
     console.log(`PASS: isolated OpenCode 2 native probe (${count} Agents)`);
     return count;
   } finally {

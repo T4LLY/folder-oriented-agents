@@ -125,3 +125,21 @@ test("native startup succeeds when active FOA appears in plugin registry", async
     fetcher: async () => Response.json({ data: [{ id: "folder-oriented-agents", state: { status: "active" } }] }),
   });
 });
+
+test("isolated probe stops and cleans up when interrupted during host verification", async () => {
+  let configDir;
+  let stopped = false;
+  await assert.rejects(runAutoV2Probe({ executable: process.execPath }, {
+    async build() {},
+    spawn(_binary, _args, { env }) { configDir = env.XDG_CONFIG_HOME; return fakeChild(); },
+    async waitActive() {},
+    probe() {
+      // Simulate Ctrl+C while the probe is waiting on the host; it must not have to finish.
+      setImmediate(() => process.emit("SIGINT"));
+      return new Promise(() => {});
+    },
+    async stop() { stopped = true; },
+  }), /Native probe interrupted/);
+  assert.equal(stopped, true);
+  assert.equal(existsSync(configDir), false);
+});
