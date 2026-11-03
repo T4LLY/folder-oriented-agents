@@ -5,11 +5,11 @@ import { basename, join, resolve } from "node:path";
 import { parseJsonc } from "../config/jsonc.js";
 import { parseAgentSettings } from "../config/settings.js";
 import { FolderOrientedAgentsError } from "../errors.js";
+import { AGENT_ID_PATTERN } from "./agent-id.js";
 import { reconcileHierarchyOrder } from "./order.js";
 import type { AgentSource, Hierarchy } from "./types.js";
 
 const ROOT_AGENT_ID = "orchestrator";
-const AGENT_ID_PATTERN = /^[a-z0-9_-]+$/;
 
 function fail(message: string, cause?: unknown): never {
   throw new FolderOrientedAgentsError(message, cause === undefined ? undefined : { cause });

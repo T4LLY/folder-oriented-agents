@@ -4,9 +4,9 @@ import type { FileHandle } from "node:fs/promises";
 import { join } from "node:path";
 
 import { FolderOrientedAgentsError } from "../errors.js";
+import { AGENT_ID_PATTERN } from "./agent-id.js";
 import type { AgentSource, Hierarchy } from "./types.js";
 
-const AGENT_ID_PATTERN = /^[a-z0-9_-]+$/;
 const ORDER_FILENAME = "order.json";
 
 interface OrderPlan {
