@@ -55,12 +55,16 @@ test("isolated probe creates a three-level hierarchy and removes everything on s
       assert.equal(signal.aborted, false);
       assert.equal(existsSync(workDir), true);
     },
-    async probe(input, { configHome, password }) {
+    async probe(input, { configHome, password, prepareReload }) {
       assert.equal(input.reload, true);
       assert.equal(configHome, configDir);
       assert.equal(password.length, 64);
-      const hierarchy = await loadHierarchy(join(configHome, "opencode", "folder-oriented-agents", "presets", "default", "orchestrator"));
+      const root = join(configHome, "opencode", "folder-oriented-agents", "presets", "default", "orchestrator");
+      const hierarchy = await loadHierarchy(root);
       assert.deepEqual(hierarchy.ordered.map(({ id }) => id), ["orchestrator", "foa-probe-child", "foa-probe-grandchild"]);
+      // The reload marker must change the root prompt so a stale generation cannot pass.
+      await prepareReload(root);
+      assert.notEqual((await loadHierarchy(root)).root.agentPrompt, hierarchy.root.agentPrompt);
       return hierarchy.ordered.length;
     },
     async stop() { stopped = true; },

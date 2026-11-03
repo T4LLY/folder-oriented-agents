@@ -63,6 +63,12 @@ export async function createProbeFixture(configHome) {
   return root;
 }
 
+/** Give the reloaded generation a distinct prompt so a stale generation cannot pass. */
+export async function markReloadGeneration(orchestratorRoot) {
+  await writeFile(join(orchestratorRoot, "agent.md"), `Native probe: orchestrator (reload ${randomBytes(8).toString("hex")}).
+`);
+}
+
 async function reservePort() {
   const server = createServer();
   try {
@@ -218,7 +224,7 @@ export async function runAutoV2Probe(options = {}, dependencies = {}) {
     await (dependencies.waitActive ?? awaitActive)(url, password, child, () => output.replaceAll(password, "[redacted]"), abort.signal, { expectedPluginEntry });
     const count = await (dependencies.probe ?? runV2Probe)(
       { url, reload: options.reload ?? true },
-      { password, configHome },
+      { password, configHome, prepareReload: markReloadGeneration },
     );
     console.log(`PASS: isolated OpenCode 2 native probe (${count} Agents)`);
     return count;

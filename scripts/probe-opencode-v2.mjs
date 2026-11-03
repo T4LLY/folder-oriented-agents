@@ -56,11 +56,11 @@ export function parseProbeArgs(args) {
 }
 
 /** Read the live OpenCode 2 API, not OVA's in-process test fakes. */
-export async function runV2Probe(input, { fetcher = fetch, log = console.log, password = process.env.OPENCODE_PASSWORD, configHome, reloadWait } = {}) {
+export async function runV2Probe(input, { fetcher = fetch, log = console.log, password = process.env.OPENCODE_PASSWORD, configHome, reloadWait, prepareReload } = {}) {
   const options = parsePluginOptions(input.preset === undefined ? undefined : { preset: input.preset });
-  const plans = planHierarchyAgents(compileHierarchyPrompts(
-    await loadHierarchy(getPresetPaths(options.preset, configHome === undefined ? process.env : { ...process.env, XDG_CONFIG_HOME: configHome }).orchestratorRoot),
-  ));
+  const orchestratorRoot = getPresetPaths(options.preset, configHome === undefined ? process.env : { ...process.env, XDG_CONFIG_HOME: configHome }).orchestratorRoot;
+  const compilePlans = async () => planHierarchyAgents(compileHierarchyPrompts(await loadHierarchy(orchestratorRoot)));
+  let plans = await compilePlans();
   const origin = new URL(input.url);
   const headers = { accept: "application/json" };
   // Use OpenCode's existing password mechanism; never take secrets on the command line.
@@ -118,11 +118,27 @@ export async function runV2Probe(input, { fetcher = fetch, log = console.log, pa
     }
     const response = await request("/api/agent");
     const result = await response.json();
-    await auditV2Activation({ agent: { list: async () => result } }, plans);
+    try {
+      await auditV2Activation({ agent: { list: async () => result } }, plans);
+    } catch (error) {
+      // The previous generation (or a partially rebuilt registry) can still be
+      // visible after the reload response; only a persistent mismatch fails.
+      if (duringReload && error?.name === "FolderOrientedAgentsError") {
+        throw new ReloadPendingError(`Agent registry not yet rebuilt: ${error.message}`, { cause: error });
+      }
+      throw error;
+    }
     log(`PASS: ${stage} - ${plans.length} FOA agents, prompts, settings and ordered permissions`);
   };
   await inspect("native agent.list");
   if (input.reload) {
+    if (prepareReload === undefined) {
+      log("NOTE: without a fixture change, a reload PASS cannot be distinguished from the pre-reload plugin generation");
+    } else {
+      // Change the source so only a newly set-up generation can match the plans.
+      await prepareReload(orchestratorRoot);
+      plans = await compilePlans();
+    }
     await request("/api/location/reload", { method: "POST" });
     await waitForReload(() => inspect("native reload -> agent.list", true), reloadWait);
   }

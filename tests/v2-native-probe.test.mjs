@@ -72,7 +72,7 @@ test("native API probe checks live results and explicitly requested reload", () 
   });
   assert.equal(count, 2);
   assert.deepEqual(calls, [["/api/plugin", "GET"], ["/api/agent", "GET"], ["/api/location/reload", "POST"], ["/api/plugin", "GET"], ["/api/agent", "GET"]]);
-  assert.equal(messages.length, 2);
+  assert.equal(messages.filter((message) => message.startsWith("PASS")).length, 2);
 }));
 
 test("native API probe accepts unrelated trailing rules but rejects later wildcard grants", () => fixture(async () => {
@@ -185,7 +185,7 @@ test("native reload retries a transient empty plugin generation before validatin
   assert.equal(count, 2);
   assert.equal(reloadReads, 3);
   assert.equal(elapsed, 500);
-  assert.deepEqual(messages.map((message) => message.split(" - ")[0]), ["PASS: native agent.list", "PASS: native reload -> agent.list"]);
+  assert.deepEqual(messages.filter((message) => message.startsWith("PASS")).map((message) => message.split(" - ")[0]), ["PASS: native agent.list", "PASS: native reload -> agent.list"]);
 }));
 
 test("native reload reports persistent empty plugin generation as a host reload failure", () => fixture(async () => {
@@ -233,4 +233,58 @@ test("native reload fails immediately when the restarted FOA plugin reports an e
     reloadWait: { pause: async () => { throw Error("must not retry a failed setup"); } },
   }), /reload setup failed/);
   assert.equal(reads, 1);
+}));
+
+test("native reload does not accept the stale pre-reload generation after a fixture change", () => fixture(async () => {
+  const root = getPresetPaths("default").orchestratorRoot;
+  const before = planHierarchyAgents(compileHierarchyPrompts(await loadHierarchy(root)));
+  let after;
+  let reloaded = false;
+  let staleReads = 0;
+  let elapsed = 0;
+  const count = await runV2Probe(parseProbeArgs(["--reload"]), {
+    prepareReload: async (orchestratorRoot) => {
+      await writeFile(join(orchestratorRoot, "agent.md"), "main after reload\n");
+      after = planHierarchyAgents(compileHierarchyPrompts(await loadHierarchy(orchestratorRoot)));
+    },
+    fetcher: async (url) => {
+      if (url.pathname === "/api/location/reload") { reloaded = true; return response(null, 204); }
+      if (url.pathname === "/api/plugin") return response({ data: [{ id: "folder-oriented-agents", state: { status: "active" } }] });
+      // The old generation stays visible (and active) for two reads after the reload response.
+      const stale = !reloaded || ++staleReads <= 2;
+      return response({ data: nativeAgents(stale ? before : after) });
+    },
+    log() {},
+    reloadWait: { now: () => elapsed, pause: async (ms) => { elapsed += ms; }, intervalMs: 100, timeoutMs: 1000 },
+  });
+  assert.equal(count, 2);
+  assert.equal(staleReads, 3);
+  assert.equal(elapsed, 200);
+}));
+
+test("native reload fails when only the stale generation remains visible", () => fixture(async () => {
+  const before = planHierarchyAgents(compileHierarchyPrompts(await loadHierarchy(getPresetPaths("default").orchestratorRoot)));
+  let elapsed = 0;
+  await assert.rejects(runV2Probe(parseProbeArgs(["--reload"]), {
+    prepareReload: async (orchestratorRoot) => writeFile(join(orchestratorRoot, "agent.md"), "main after reload\n"),
+    fetcher: async (url) => url.pathname === "/api/location/reload" ? response(null, 204)
+      : response(url.pathname === "/api/plugin"
+        ? { data: [{ id: "folder-oriented-agents", state: { status: "active" } }] }
+        : { data: nativeAgents(before) }),
+    log() {},
+    reloadWait: { now: () => elapsed, pause: async (ms) => { elapsed += ms; }, intervalMs: 100, timeoutMs: 300 },
+  }), /reload did not restore FOA within 300ms.*changed mode or prompt for orchestrator/s);
+}));
+
+test("native reload without a fixture change warns that the generation is not distinguishable", () => fixture(async () => {
+  const plans = planHierarchyAgents(compileHierarchyPrompts(await loadHierarchy(getPresetPaths("default").orchestratorRoot)));
+  const messages = [];
+  await runV2Probe(parseProbeArgs(["--reload"]), {
+    fetcher: async (url) => url.pathname === "/api/location/reload" ? response(null, 204)
+      : response(url.pathname === "/api/plugin"
+        ? { data: [{ id: "folder-oriented-agents", state: { status: "active" } }] }
+        : { data: nativeAgents(plans) }),
+    log: (message) => messages.push(message),
+  });
+  assert.ok(messages.some((message) => /cannot be distinguished/.test(message)));
 }));

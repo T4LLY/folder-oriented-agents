@@ -77,3 +77,10 @@ FOA MUST provide a one-command native V2 registry and reload probe that builds t
 - **THEN** the probe retries observing plugin activation for a bounded interval before auditing Agents
 - **AND** a failed plugin setup or invalid effective Agent permissions still fails the probe
 - **AND** a plugin generation that remains absent after the interval is reported as a native host reload failure, not as successful FOA activation
+
+#### Scenario: Native reload must not accept the pre-reload generation
+- **GIVEN** the isolated native probe has verified registered FOA Agents before reload
+- **WHEN** the probe changes the fixture's root prompt before requesting `location.reload`
+- **THEN** only a registry matching the changed prompt passes, and a registry still showing the previous generation is retried for the bounded interval
+- **AND** a registry that never matches is reported as a reload failure with the last Agent mismatch
+- **AND** the manual probe, which must not change the user's preset, states that its reload PASS cannot be distinguished from the previous generation
