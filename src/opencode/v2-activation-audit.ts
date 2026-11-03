@@ -31,6 +31,16 @@ function equal(actual: unknown, expected: unknown): boolean {
   return Object.keys(a).length === keys.length && keys.every((key) => Object.hasOwn(a, key) && equal(a[key], b[key]));
 }
 
+function hasWildcard(value: string): boolean {
+  return /[?*]/.test(value);
+}
+
+function globPattern(glob: string): RegExp {
+  const source = [...glob].map((character) =>
+    character === "*" ? ".*" : character === "?" ? "." : character.replace(/[\\^$.|+()[\]{}]/g, "\\$&")).join("");
+  return new RegExp(`^${source}$`, "s");
+}
+
 /**
  * Validate the immediately visible V2 state before FOA's limiter is activated.
  * This detects partial/corrupted registration but cannot guarantee that a later
@@ -89,14 +99,18 @@ export async function auditV2Activation(context: unknown, plans: readonly AgentP
     const expected = permissions[plan.id]?.flatMap((group) =>
       group.rules.map((rule) => ({ action: group.permission, resource: rule.pattern, effect: rule.action }))) ?? [];
     const namespaces = new Set(expected.map((rule) => rule.action));
+    const wildcardNamespaces = [...namespaces].filter(hasWildcard).map(globPattern);
     // Only rules for these actions (or wildcard actions) can change FOA's policy.
     // Later host transforms may append unrelated read/edit/etc. rules without
     // changing the last-match decisions for FOA's own permission namespaces.
+    // A FOA wildcard namespace (for example "*") covers concrete actions, so a
+    // later concrete host rule matched by it does override FOA's decision.
     const relevant = Array.isArray(agent.permissions)
       ? agent.permissions.filter((value) => {
         const rule = record(value);
         const action = rule?.action;
-        return typeof action !== "string" || namespaces.has(action) || /[?*]/.test(action);
+        return typeof action !== "string" || namespaces.has(action) || hasWildcard(action) ||
+          wildcardNamespaces.some((pattern) => pattern.test(action));
       })
       : [];
     const tail = relevant.slice(-expected.length);

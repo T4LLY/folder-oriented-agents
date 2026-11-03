@@ -7,6 +7,7 @@ import test from "node:test";
 import { parseProbeArgs, runV2Probe } from "../scripts/probe-opencode-v2.mjs";
 import { planV2AgentRegistration } from "../dist/opencode/v2-agent.js";
 import { planV2AgentPermissions } from "../dist/opencode/v2-permission.js";
+import { auditV2Activation } from "../dist/opencode/v2-activation-audit.js";
 import { getPresetPaths } from "../dist/config/preset.js";
 import { loadHierarchy } from "../dist/hierarchy/loader.js";
 import { compileHierarchyPrompts } from "../dist/hierarchy/compiler.js";
@@ -86,6 +87,16 @@ test("native API probe accepts unrelated trailing rules but rejects later wildca
   await assert.rejects(runV2Probe(parseProbeArgs([]), { fetcher, log() {} }),
     /changed or missing permission suffix/);
 }));
+
+test("native API probe rejects concrete host rules that override a FOA wildcard namespace", async () => {
+  const plans = [{ id: "orchestrator", mode: "primary", prompt: "main", settings: { permission: "deny" }, directChildIds: [] }];
+  const agents = nativeAgents(plans);
+  const audit = () => auditV2Activation({ agent: { list: async () => ({ data: agents }) } }, plans);
+  await audit();
+  // Last match wins: this later concrete rule re-allows read despite FOA's "*" deny.
+  agents[0].permissions.push({ action: "read", resource: "*", effect: "allow" });
+  await assert.rejects(audit(), /changed or missing permission suffix/);
+});
 
 test("native API probe fails on missing permissions or a failing reload", () => fixture(async () => {
   const plans = planHierarchyAgents(compileHierarchyPrompts(await loadHierarchy(getPresetPaths("default").orchestratorRoot)));
