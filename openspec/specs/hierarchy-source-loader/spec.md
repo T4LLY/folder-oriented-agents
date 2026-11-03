@@ -15,7 +15,7 @@ FOA MUST load `<preset>/orchestrator` as the root Agent with ID `orchestrator`, 
 - **AND** its parent is absent
 
 ### Requirement: Direct Child Directories Define Topology
-FOA MUST interpret every direct child directory of an Agent directory as a child Agent and MUST recursively load the complete tree.
+FOA MUST interpret every direct child directory of an Agent directory as a child Agent and MUST recursively load the complete tree. Entries whose name starts with `.` are tooling metadata: FOA MUST ignore them without following them, and MUST NOT ignore any other directory name.
 
 #### Scenario: Nested directories are loaded
 - **GIVEN** `orchestrator/explorer/tracer`
@@ -23,6 +23,12 @@ FOA MUST interpret every direct child directory of an Agent directory as a child
 - **THEN** `explorer` is a direct child of `orchestrator`
 - **AND** `tracer` is a direct child of `explorer`
 - **AND** `tracer` has depth `2`
+
+#### Scenario: Hidden tooling directories are present
+- **GIVEN** `orchestrator/.git` and `orchestrator/worker/.vscode`
+- **WHEN** Phase C loads the hierarchy
+- **THEN** neither directory is loaded as an Agent or checked against the Agent ID syntax
+- **AND** a non-hidden directory such as `My Agent` still fails closed as an invalid Agent ID
 
 ### Requirement: Agent IDs Are Folder Basenames And Globally Unique
 FOA MUST use each non-root folder basename as its exact Agent ID, MUST require `^[a-z0-9_-]+$`, MUST reserve `orchestrator` for the root, and MUST reject duplicate IDs anywhere in the selected preset.

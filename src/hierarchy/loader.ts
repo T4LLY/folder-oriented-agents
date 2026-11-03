@@ -139,6 +139,8 @@ export async function loadHierarchy(orchestratorRoot: string): Promise<Hierarchy
     const entries = sortDirectoryEntries(await readdir(directory, { withFileTypes: true }));
     const childEntries: Dirent[] = [];
     for (const entry of entries) {
+      // Hidden entries (.git, .vscode, ...) are tooling metadata, never Agents, and are not followed.
+      if (entry.name.startsWith(".")) continue;
       const entryPath = join(directory, entry.name);
       if (entry.isSymbolicLink()) fail(`Symlink/junction entry is not allowed in Agent tree: ${entryPath}`);
       if (entry.isDirectory()) childEntries.push(entry);

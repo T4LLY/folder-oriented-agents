@@ -153,7 +153,7 @@ test("rejects invalid order.json after hierarchy source validation", async () =>
 });
 
 test("rejects invalid and reserved Agent IDs", async () => {
-  for (const id of ["Upper", ".hidden", "has space", "orchestrator"]) {
+  for (const id of ["Upper", "has space", "orchestrator"]) {
     await withFixture(async ({ paths }) => {
       await addChild(paths.orchestratorRoot, id);
       await assert.rejects(() => loadHierarchy(paths.orchestratorRoot), /Invalid Agent ID|reserved/);
@@ -216,5 +216,26 @@ test("rejects symlinked required files", async (t) => {
     if (!(await symlinkOrSkip(t, target, join(paths.orchestratorRoot, "agent.md"), "file"))) return;
 
     await assert.rejects(() => loadHierarchy(paths.orchestratorRoot), /must not be a symlink/);
+  });
+});
+
+test("ignores dot-prefixed entries but still rejects other invalid child directory names", async (t) => {
+  await withFixture(async ({ paths }) => {
+    const child = await addChild(paths.orchestratorRoot, "worker");
+    await mkdir(join(paths.orchestratorRoot, ".git", "objects"), { recursive: true });
+    await mkdir(join(child, ".vscode"), { recursive: true });
+
+    const hierarchy = await loadHierarchy(paths.orchestratorRoot);
+    assert.deepEqual(hierarchy.ordered.map((agent) => agent.id), ["orchestrator", "worker"]);
+    assert.deepEqual(hierarchy.root.childIds, ["worker"]);
+    assert.deepEqual(hierarchy.agents.get("worker").childIds, []);
+
+    // A hidden symlink is never followed, so it does not fail loading either.
+    if (await symlinkOrSkip(t, tmpdir(), join(paths.orchestratorRoot, ".linked"), "junction")) {
+      await loadHierarchy(paths.orchestratorRoot);
+    }
+
+    await mkdir(join(paths.orchestratorRoot, "My Agent"));
+    await assert.rejects(() => loadHierarchy(paths.orchestratorRoot), /Invalid Agent ID "My Agent"/);
   });
 });
