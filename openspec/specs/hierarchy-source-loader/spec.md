@@ -39,7 +39,7 @@ FOA MUST use each non-root folder basename as its exact Agent ID, MUST require `
 - **THEN** loading fails closed with a duplicate Agent ID error
 
 ### Requirement: Required Agent Files Are Ordinary Files
-FOA MUST require root `agent.md` and at least one Agent settings file, MUST require non-root `agent.md`, `description.md`, `parent.md`, and at least one Agent settings file, and MUST reject missing, symlinked, or non-regular required paths. The settings file MUST be `settings.jsonc` when that file exists and MUST otherwise be `settings.json`.
+FOA MUST require root `agent.md` and at least one Agent settings file, MUST require non-root `agent.md`, `description.md`, `parent.md`, and at least one Agent settings file, and MUST reject missing, symlinked, or non-regular required paths. Exactly one of `settings.jsonc` or `settings.json` MUST exist; when both exist FOA MUST fail closed instead of selecting, merging, or falling back between them.
 
 #### Scenario: Non-root description is missing
 - **GIVEN** a child Agent directory without `description.md`
@@ -49,8 +49,8 @@ FOA MUST require root `agent.md` and at least one Agent settings file, MUST requ
 #### Scenario: Both settings formats exist
 - **GIVEN** an Agent directory containing both `settings.jsonc` and `settings.json`
 - **WHEN** Phase C loads the hierarchy
-- **THEN** `settings.jsonc` is the only settings source read
-- **AND** FOA does not merge or fall back to `settings.json`
+- **THEN** loading fails closed with an error naming both files
+- **AND** FOA neither selects one of them nor merges them
 
 ### Requirement: Settings Syntax Follows The Selected Extension
 FOA MUST parse `settings.json` as strict JSON and MUST parse `settings.jsonc` as JSON with line comments, block comments, and trailing commas. JSONC normalization MUST be implemented without adding a production dependency, and the normalized value MUST still be parsed by the platform JSON parser.

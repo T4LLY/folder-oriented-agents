@@ -90,14 +90,29 @@ test("loads settings.jsonc with comments and trailing commas", async () => {
   });
 });
 
-test("prefers settings.jsonc over settings.json without merging or fallback", async () => {
+test("rejects an Agent that has both settings.jsonc and settings.json", async () => {
   await withFixture(async ({ paths }) => {
     await writeFile(join(paths.orchestratorRoot, "settings.json"), `{"mode":"primary","temperature":0.2}\n`, "utf8");
     await writeFile(join(paths.orchestratorRoot, "settings.jsonc"), `{"mode":"subagent",}\n`, "utf8");
+    await assert.rejects(() => loadHierarchy(paths.orchestratorRoot), (error) => {
+      assert.match(error.message, /Agent settings are ambiguous: keep only one of/);
+      assert.match(error.message, /settings\.jsonc/);
+      assert.match(error.message, /settings\.json\b/);
+      return true;
+    });
 
-    const hierarchy = await loadHierarchy(paths.orchestratorRoot);
-    assert.equal(hierarchy.root.settings.mode, "subagent");
-    assert.equal(hierarchy.root.settings.temperature, undefined);
+    const child = await addChild(paths.orchestratorRoot, "worker");
+    await rm(join(paths.orchestratorRoot, "settings.json"));
+    await writeFile(join(child, "settings.jsonc"), "{}\n", "utf8");
+    await assert.rejects(() => loadHierarchy(paths.orchestratorRoot), /ambiguous.*worker/s);
+  });
+});
+
+test("loads settings.jsonc alone and does not fall back on a JSONC parse failure", async () => {
+  await withFixture(async ({ paths }) => {
+    await rm(join(paths.orchestratorRoot, "settings.json"));
+    await writeFile(join(paths.orchestratorRoot, "settings.jsonc"), `{"mode":"subagent",}\n`, "utf8");
+    assert.equal((await loadHierarchy(paths.orchestratorRoot)).root.settings.mode, "subagent");
 
     await writeFile(join(paths.orchestratorRoot, "settings.jsonc"), '{"mode":', "utf8");
     await assert.rejects(() => loadHierarchy(paths.orchestratorRoot), /Invalid JSONC in Agent settings/);

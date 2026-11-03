@@ -53,20 +53,28 @@ function isNotFound(cause: unknown): boolean {
   return cause instanceof Error && (cause as NodeJS.ErrnoException).code === "ENOENT";
 }
 
-async function readSettingsFile(directory: string): Promise<readonly [string, string, boolean]> {
-  for (const [filename, jsonc] of [["settings.jsonc", true], ["settings.json", false]] as const) {
-    const path = join(directory, filename);
-    try {
-      await lstat(path);
-    } catch (cause) {
-      if (isNotFound(cause)) continue;
-      fail(`Required Agent settings file could not be inspected: ${path}`, cause);
-    }
-    return [await readRequiredFile(directory, filename), path, jsonc] as const;
+async function settingsFileExists(path: string): Promise<boolean> {
+  try {
+    await lstat(path);
+    return true;
+  } catch (cause) {
+    if (isNotFound(cause)) return false;
+    fail(`Required Agent settings file could not be inspected: ${path}`, cause);
   }
-  fail(
-    `Required Agent settings file is missing: ${join(directory, "settings.jsonc")} or ${join(directory, "settings.json")}`,
-  );
+}
+
+async function readSettingsFile(directory: string): Promise<readonly [string, string, boolean]> {
+  const jsoncPath = join(directory, "settings.jsonc");
+  const jsonPath = join(directory, "settings.json");
+  const [hasJsonc, hasJson] = [await settingsFileExists(jsoncPath), await settingsFileExists(jsonPath)];
+
+  // Two sources make the effective settings ambiguous to the author; never pick one silently.
+  if (hasJsonc && hasJson) {
+    fail(`Agent settings are ambiguous: keep only one of ${jsoncPath} or ${jsonPath}`);
+  }
+  if (hasJsonc) return [await readRequiredFile(directory, "settings.jsonc"), jsoncPath, true] as const;
+  if (hasJson) return [await readRequiredFile(directory, "settings.json"), jsonPath, false] as const;
+  fail(`Required Agent settings file is missing: ${jsoncPath} or ${jsonPath}`);
 }
 
 function parseSettings(text: string, path: string, jsonc: boolean): AgentSource["settings"] {
