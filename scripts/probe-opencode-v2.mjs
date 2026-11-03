@@ -82,18 +82,28 @@ export async function runV2Probe(input, { fetcher = fetch, log = console.log, pa
       const hint = ["127.0.0.1", "localhost"].includes(origin.hostname)
         ? `Start OpenCode 2 in another terminal: opencode2 serve --hostname 127.0.0.1 --port ${origin.port || (origin.protocol === "https:" ? "443" : "80")}; or specify its actual address with --url.`
         : "Check that the OpenCode 2 server is reachable at the supplied --url.";
-      throw new Error(`${method} ${url.href}: connection failed (${reason}). ${hint}`, { cause: error });
+      throw Object.assign(new Error(`${method} ${url.href}: connection failed (${reason}). ${hint}`, { cause: error }), { transient: true });
     }
     if (!response.ok) {
       const auth = [401, 403].includes(response.status)
         ? "; set OPENCODE_PASSWORD to the server password in the probe terminal"
         : "";
-      throw Error(`${method} ${url.href}: HTTP ${response.status}${auth}`);
+      // Server errors can be transient while a reload rebuilds the instance; auth/client errors are not.
+      throw Object.assign(Error(`${method} ${url.href}: HTTP ${response.status}${auth}`), { transient: response.status >= 500 });
     }
     return response;
   };
   const inspect = async (stage, duringReload = false) => {
-    const plugins = await (await request("/api/plugin")).json();
+    // During reload the API itself may briefly be unavailable; retry only transient failures.
+    const read = async (path) => {
+      try {
+        return await (await request(path)).json();
+      } catch (error) {
+        if (duringReload && error?.transient === true) throw new ReloadPendingError(error.message, { cause: error });
+        throw error;
+      }
+    };
+    const plugins = await read("/api/plugin");
     if (!Array.isArray(plugins?.data)) throw Error("Invalid native plugin.list envelope");
     const foa = plugins.data.find((entry) => entry?.id === "folder-oriented-agents");
     if (!foa) {
@@ -116,8 +126,7 @@ export async function runV2Probe(input, { fetcher = fetch, log = console.log, pa
       }
       throw Error(`FOA plugin is not active: ${foa.state?.error ?? foa.state?.status ?? "unknown state"}`);
     }
-    const response = await request("/api/agent");
-    const result = await response.json();
+    const result = await read("/api/agent");
     try {
       await auditV2Activation({ agent: { list: async () => result } }, plans);
     } catch (error) {

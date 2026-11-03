@@ -288,3 +288,40 @@ test("native reload without a fixture change warns that the generation is not di
   });
   assert.ok(messages.some((message) => /cannot be distinguished/.test(message)));
 }));
+
+test("native reload retries transient API failures but not authentication failures", () => fixture(async () => {
+  const plans = planHierarchyAgents(compileHierarchyPrompts(await loadHierarchy(getPresetPaths("default").orchestratorRoot)));
+  const active = { data: [{ id: "folder-oriented-agents", state: { status: "active" } }] };
+  let reloaded = false;
+  let reads = 0;
+  let elapsed = 0;
+  const reloadWait = { now: () => elapsed, pause: async (ms) => { elapsed += ms; }, intervalMs: 100, timeoutMs: 1000 };
+  const count = await runV2Probe(parseProbeArgs(["--reload"]), {
+    fetcher: async (url) => {
+      if (url.pathname === "/api/location/reload") { reloaded = true; return response(null, 204); }
+      if (reloaded && url.pathname === "/api/plugin") {
+        reads++;
+        if (reads === 1) throw new TypeError("fetch failed", { cause: Object.assign(new Error("reset"), { code: "ECONNRESET" }) });
+        if (reads === 2) return response(null, 503);
+      }
+      if (reloaded && url.pathname === "/api/agent" && reads === 3) return response(null, 502);
+      return response(url.pathname === "/api/plugin" ? active : { data: nativeAgents(plans) });
+    },
+    log() {},
+    reloadWait,
+  });
+  assert.equal(count, 2);
+  assert.equal(reads, 4);
+  assert.equal(elapsed, 300);
+
+  reloaded = false;
+  await assert.rejects(runV2Probe(parseProbeArgs(["--reload"]), {
+    fetcher: async (url) => {
+      if (url.pathname === "/api/location/reload") { reloaded = true; return response(null, 204); }
+      if (reloaded) return response(null, 401);
+      return response(url.pathname === "/api/plugin" ? active : { data: nativeAgents(plans) });
+    },
+    log() {},
+    reloadWait: { pause: async () => { throw Error("must not retry an authentication failure"); } },
+  }), /HTTP 401/);
+}));
