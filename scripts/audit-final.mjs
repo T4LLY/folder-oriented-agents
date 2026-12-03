@@ -1,9 +1,14 @@
 import { readFile, readdir } from "node:fs/promises";
-import { dirname, extname, join, relative } from "node:path";
+import { isBuiltin } from "node:module";
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import semver from "semver";
+import ts from "typescript";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const srcRoot = join(root, "src");
+const distRoot = join(root, "dist");
+const OVA = "@t4lly/opencode-version-adapter";
 const APPROVED_PRODUCTION_DEPENDENCIES = Object.freeze([
   "@opencode-ai/plugin",
   "@t4lly/opencode-version-adapter",
@@ -40,11 +45,58 @@ async function collectFiles(directory) {
   return files;
 }
 
-function importSpecifiers(source) {
+// Use the compiler parser rather than matching strings/comments with a regexp.
+function importSpecifiers(source, file) {
+  const syntax = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const values = [];
-  const pattern = /(?:from\s+|import\s*\(\s*|import\s+)["']([^"']+)["']/g;
-  for (const match of source.matchAll(pattern)) values.push(match[1]);
+  const add = (node, typeOnly = false) => values.push({
+    specifier: node && ts.isStringLiteralLike(node) ? node.text : undefined,
+    typeOnly,
+  });
+  function visit(node) {
+    if (ts.isImportDeclaration(node)) {
+      const clause = node.importClause;
+      const bindings = clause?.namedBindings;
+      const typeOnly = clause?.isTypeOnly || (bindings && ts.isNamedImports(bindings) &&
+        !clause.name && bindings.elements.length > 0 && bindings.elements.every((item) => item.isTypeOnly));
+      add(node.moduleSpecifier, typeOnly);
+    } else if (ts.isExportDeclaration(node) && node.moduleSpecifier) {
+      const clause = node.exportClause;
+      add(node.moduleSpecifier, node.isTypeOnly || (clause && ts.isNamedExports(clause) &&
+        clause.elements.length > 0 && clause.elements.every((item) => item.isTypeOnly)));
+    } else if (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) {
+      add(node.moduleReference.expression, node.isTypeOnly);
+    } else if (ts.isImportTypeNode(node)) {
+      add(ts.isLiteralTypeNode(node.argument) ? node.argument.literal : undefined, true);
+    } else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+      (ts.isIdentifier(node.expression) && node.expression.text === "require"))) {
+      add(node.arguments[0]);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(syntax);
   return values;
+}
+
+function isInternalRelative(specifier, file, treeRoot) {
+  if (!/^(?:\.\.?)(?:\/|$)/.test(specifier) || specifier.includes("\\")) return false;
+  const path = relative(treeRoot, resolve(dirname(file), specifier));
+  return path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path) &&
+    !path.split(sep).includes("node_modules");
+}
+
+function auditImports(source, file, treeRoot, allowHostTypes) {
+  const location = relative(root, file);
+  for (const { specifier, typeOnly } of importSpecifiers(source, file)) {
+    if (specifier === undefined) {
+      violations.push(`non-literal module import in ${location}`);
+    } else if (isPrivateOpenCodeImport(specifier)) {
+      violations.push(`private OpenCode import ${JSON.stringify(specifier)} in ${location}`);
+    } else if (!isInternalRelative(specifier, file, treeRoot) && !isBuiltin(specifier) &&
+      specifier !== OVA && !(allowHostTypes && typeOnly && specifier === "@opencode-ai/plugin")) {
+      violations.push(`unapproved module import ${JSON.stringify(specifier)} in ${location}`);
+    }
+  }
 }
 
 function isPrivateOpenCodeImport(specifier) {
@@ -78,11 +130,18 @@ for (const file of sourceFiles) {
     }
   }
 
-  for (const specifier of importSpecifiers(source)) {
-    if (isPrivateOpenCodeImport(specifier)) {
-      violations.push(`private OpenCode import ${JSON.stringify(specifier)} in ${relative(root, file)}`);
-    }
-  }
+  auditImports(source, file, srcRoot, true);
+}
+
+// Standalone source audits can run before build; npm run check builds dist first.
+let builtFiles = [];
+try {
+  builtFiles = await collectFiles(distRoot);
+} catch (error) {
+  if (error.code !== "ENOENT" || error.path !== distRoot) throw error;
+}
+for (const file of builtFiles.filter((file) => [".js", ".mjs", ".cjs"].includes(extname(file)))) {
+  auditImports(await readFile(file, "utf8"), file, distRoot, false);
 }
 
 const packageJson = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
@@ -97,16 +156,23 @@ if (JSON.stringify(Object.keys(productionDependencies).sort()) !==
 
 const packageLock = JSON.parse(await readFile(join(root, "package-lock.json"), "utf8"));
 const lockRootDependencies = packageLock.packages?.[""]?.dependencies ?? {};
-if (JSON.stringify(lockRootDependencies) !== JSON.stringify(productionDependencies)) {
-  violations.push(
-    "lockfile root dependencies must equal package.json dependencies",
-  );
+if (Object.keys(lockRootDependencies).length !== Object.keys(productionDependencies).length ||
+    Object.entries(productionDependencies).some(([name, range]) => lockRootDependencies[name] !== range)) {
+  violations.push("lockfile root dependencies must equal package.json dependencies");
+}
+for (const name of APPROVED_PRODUCTION_DEPENDENCIES) {
+  const range = productionDependencies[name];
+  const version = packageLock.packages?.[`node_modules/${name}`]?.version;
+  if (typeof range !== "string" || typeof version !== "string" || !semver.valid(version) ||
+      !semver.validRange(range) || !semver.satisfies(version, range)) {
+    violations.push(`lockfile resolved version for ${name} (${JSON.stringify(version)}) does not satisfy ${JSON.stringify(range)}`);
+  }
 }
 
 if (violations.length > 0) {
   fail(violations);
 } else {
   console.log("final audit: approved production dependency surface PASS");
-  console.log("final audit: private OpenCode imports 0");
+  console.log("final audit: private OpenCode imports 0; module allowlist PASS");
   console.log("final audit: PASS");
 }

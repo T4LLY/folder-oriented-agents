@@ -6,13 +6,13 @@ The current normative contracts are in `openspec/specs/`; `docs/folder-oriented-
 
 ## OpenCode compatibility
 
-OpenCode v1 retains its `server` entrypoint; OpenCode v2 now loads `setup` through OVA 0.4.4. Native V2 verification remains required before declaring E2E compatibility.
+OpenCode v1 retains its `server` entrypoint; OpenCode v2 exports `setup` through OVA. The dependency target is now `^0.5.4` because the previously declared 0.4.4 is unavailable from the public npm registry. Typecheck, tests and native V2 verification with the published adapter are required before declaring compatibility.
 
 The optional inference limiter is wired through `@t4lly/opencode-version-adapter` for the shared model-request, before-tool, host-event, and lifecycle capabilities. FOA config activation remains on the public V1 `config` hook. The host alone owns `subagent_depth` (V1) and `experimental.subagent_depth` (V2); FOA does not set either. The V2 `setup` entrypoint is exported; OpenCode owns cross-plugin transform scheduling and namespace arbitration.
 
 ## Current implementation phase
 
-Phase 5 (V2 activation exported; native E2E pending) — V2 Agent registration, ordered permissions, and optional inference gating use OVA 0.4.4. FOA rejects collisions visible during its preflight and audits the effective Agent definitions after setup, rolling back on mismatch. OpenCode owns concurrent cross-plugin registration, later transforms and reload ordering. FOA does not claim atomic host-wide Agent ownership. See `docs/opencode-v2-phase5-verification.md`.
+Phase 5 (V2 activation exported; native E2E pending) — V2 Agent registration, ordered permissions, and optional inference gating use OVA. FOA rejects collisions visible during its preflight and audits the effective Agent definitions after setup, rolling back on mismatch. OpenCode owns concurrent cross-plugin registration, later transforms and reload ordering. FOA does not claim atomic host-wide Agent ownership. See `docs/opencode-v2-phase5-verification.md`.
 
 The Version 3 production implementation contains only plugin/config validation, filesystem hierarchy compilation, OpenCode config integration, and the optional inference-only limiter. Former custom delegation, Task state, hierarchy scheduling, persistence, Host adapters, diagnostics, runtime databases, dynamic hierarchy prompt injection, legacy config loading, and `p-queue` are intentionally absent.
 

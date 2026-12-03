@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import { PassThrough } from "node:stream";
 import test from "node:test";
 import {
-  awaitActive, createProbeFixture, findV2Executable, parseAutoArgs, runAutoV2Probe,
+  awaitActive, createProbeFixture, findV2Executable, parseAutoArgs, runAutoV2Probe, stopV2Server,
 } from "../scripts/probe-opencode-v2-auto.mjs";
 import { loadHierarchy } from "../dist/hierarchy/loader.js";
 
@@ -142,4 +142,87 @@ test("isolated probe stops and cleans up when interrupted during host verificati
   }), /Native probe interrupted/);
   assert.equal(stopped, true);
   assert.equal(existsSync(configDir), false);
+});
+
+
+test("shutdown waits for forced process exit and removes timeout listeners", async () => {
+  const child = fakeChild();
+  const signals = [];
+  child.kill = (signal) => {
+    signals.push(signal);
+    if (signal === "SIGKILL") setImmediate(() => {
+      child.signalCode = signal;
+      child.emit("exit", null, signal);
+    });
+    return true;
+  };
+  await stopV2Server(child, { platform: "linux", timeoutMs: 20 });
+  assert.deepEqual(signals, ["SIGTERM", "SIGKILL"]);
+  assert.equal(child.signalCode, "SIGKILL");
+  assert.equal(child.listenerCount("exit"), 0);
+});
+
+test("shutdown reports a process that never exits after either signal", async () => {
+  const child = fakeChild();
+  child.kill = () => false;
+  await assert.rejects(stopV2Server(child, { platform: "linux", timeoutMs: 10 }), /did not exit/);
+  assert.equal(child.listenerCount("exit"), 0);
+});
+
+test("shutdown registers the exit listener before Windows taskkill", async () => {
+  const child = fakeChild();
+  child.kill = () => assert.fail("forced fallback must not run");
+  await stopV2Server(child, { platform: "win32", timeoutMs: 20, killTree(command, args) {
+    assert.equal(command, "taskkill");
+    assert.deepEqual(args, ["/PID", String(child.pid), "/T", "/F"]);
+    assert.equal(child.listenerCount("exit"), 1);
+    child.exitCode = 0;
+    child.emit("exit", 0, null);
+    return { status: 0 };
+  } });
+  assert.equal(child.listenerCount("exit"), 0);
+});
+
+test("failed Windows tree shutdown falls back and reports incomplete tree verification", async () => {
+  const child = fakeChild();
+  child.kill = (signal) => {
+    child.signalCode = signal;
+    child.emit("exit", null, signal);
+    return true;
+  };
+  await assert.rejects(stopV2Server(child, { platform: "win32", timeoutMs: 10,
+    killTree: () => ({ status: 1 }),
+  }), /process-tree termination could not be verified/);
+  assert.equal(child.signalCode, "SIGKILL");
+  assert.equal(child.listenerCount("exit"), 0);
+});
+
+test("isolated probe removes fixture even when shutdown fails and preserves original error", async () => {
+  for (const failProbe of [false, true]) {
+    let workDir;
+    const original = Error("bad registry");
+    const shutdown = Error("stop failed");
+    const sigint = process.listenerCount("SIGINT");
+    const sigterm = process.listenerCount("SIGTERM");
+    await assert.rejects(runAutoV2Probe({ executable: process.execPath }, {
+      async build() {},
+      spawn(_binary, _args, { cwd }) { workDir = cwd; return fakeChild(); },
+      async waitActive() {},
+      async probe() { if (failProbe) throw original; return 3; },
+      async stop() { throw shutdown; },
+    }), (error) => {
+      assert.ok(error instanceof AggregateError);
+      assert.match(error.message, /Server shutdown failed: stop failed/);
+      assert.equal(error.errors.at(-1).cause, shutdown);
+      if (failProbe) {
+        assert.match(error.message, /bad registry/);
+        assert.equal(error.cause, original);
+        assert.equal(error.errors[0], original);
+      }
+      return true;
+    });
+    assert.equal(existsSync(workDir), false);
+    assert.equal(process.listenerCount("SIGINT"), sigint);
+    assert.equal(process.listenerCount("SIGTERM"), sigterm);
+  }
 });

@@ -1,5 +1,7 @@
 ## Architecture
 
+Dependency maintenance note: the historical integration below targeted OVA 0.4.4. The current manifest targets `^0.5.4` because 0.4.4 is unavailable on the public registry. The published adapter must pass the existing build, tests, and native verification gates; this update does not change FOA semantics or establish compatibility by itself.
+
 ### Preserve a single hierarchy compiler
 
 FOA keeps filesystem parsing, `order.json`, prompts, topology, collision policy, and inference limiter as consumer-owned pure/static behavior. Host-specific output is isolated at the boundary: V1 retains its established public `config` route until parity is verified; V2 uses OVA 0.4.4 `agentRegistration` and `agentPermissionRules`, with `modelRequestGate`, `toolBeforeExecution`, `hostEventDelivery`, and lifecycle capabilities where configured. No independent Task runtime or delegation tool is added.

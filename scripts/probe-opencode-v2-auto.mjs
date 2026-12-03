@@ -82,16 +82,50 @@ async function reservePort() {
   }
 }
 
-export async function stopV2Server(child, { platform = process.platform } = {}) {
-  if (child.exitCode !== null || child.signalCode !== null || !child.pid) return;
-  if (platform === "win32") {
-    spawnSync("taskkill", ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
-  } else child.kill("SIGTERM");
-  await Promise.race([
-    new Promise((done) => child.once("exit", done)),
-    sleep(3000),
-  ]);
-  if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+function hasExited(child) {
+  return child.exitCode !== null || child.signalCode !== null;
+}
+
+// Subscribe before signalling, cancel the timeout/listener on every outcome.
+async function signalAndWait(child, send, timeoutMs) {
+  if (hasExited(child)) return true;
+  let timer;
+  let onExit;
+  const exited = new Promise((done) => {
+    onExit = () => done(true);
+    child.once("exit", onExit);
+    timer = setTimeout(() => done(false), timeoutMs);
+  });
+  try {
+    send();
+    return hasExited(child) || await exited || hasExited(child);
+  } finally {
+    clearTimeout(timer);
+    child.off("exit", onExit);
+  }
+}
+
+export async function stopV2Server(child, {
+  platform = process.platform, timeoutMs = 3000, killTree = spawnSync,
+} = {}) {
+  if (hasExited(child) || !child.pid) return;
+  let treeFailure;
+  if (await signalAndWait(child, () => {
+    if (platform === "win32") {
+      const result = killTree("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
+        stdio: "ignore", windowsHide: true, timeout: timeoutMs,
+      });
+      if (result.error || result.status !== 0) {
+        treeFailure = result.error ?? Error(`taskkill failed (${result.status ?? result.signal})`);
+      }
+    } else child.kill("SIGTERM");
+  }, timeoutMs)) return;
+  if (!await signalAndWait(child, () => child.kill("SIGKILL"), timeoutMs)) {
+    throw Error(`OpenCode 2 process ${child.pid} did not exit after forced termination`, { cause: treeFailure });
+  }
+  if (treeFailure) {
+    throw Error(`OpenCode 2 exited but Windows process-tree termination could not be verified: ${treeFailure.message}`, { cause: treeFailure });
+  }
 }
 
 /** Wait for actual plugin activation; distinguish configuration discovery from setup failure. */
@@ -191,8 +225,13 @@ export async function runAutoV2Probe(options = {}, dependencies = {}) {
   let child;
   const abort = new AbortController();
   const interrupted = () => abort.abort();
-  process.once("SIGINT", interrupted);
-  process.once("SIGTERM", interrupted);
+  process.on("SIGINT", interrupted);
+  process.on("SIGTERM", interrupted);
+  let count;
+  let probeFailed = false;
+  let probeError;
+  let stopListening;
+  const cleanupErrors = [];
   try {
     await mkdir(workDirectory, { recursive: true });
     await createProbeFixture(configHome);
@@ -226,24 +265,50 @@ export async function runAutoV2Probe(options = {}, dependencies = {}) {
     const interruptedProbe = new Promise((_resolve, reject) => {
       const stop = () => reject(Error("Native probe interrupted"));
       if (abort.signal.aborted) stop();
-      else abort.signal.addEventListener("abort", stop, { once: true });
+      else {
+        abort.signal.addEventListener("abort", stop, { once: true });
+        stopListening = () => abort.signal.removeEventListener("abort", stop);
+      }
     });
     interruptedProbe.catch(() => {});
-    const count = await Promise.race([
+    count = await Promise.race([
       (dependencies.probe ?? runV2Probe)(
         { url, reload: options.reload ?? true },
         { password, configHome, prepareReload: markReloadGeneration },
       ),
       interruptedProbe,
     ]);
-    console.log(`PASS: isolated OpenCode 2 native probe (${count} Agents)`);
-    return count;
+  } catch (error) {
+    probeFailed = true;
+    probeError = error;
   } finally {
-    process.off("SIGINT", interrupted);
-    process.off("SIGTERM", interrupted);
-    if (child) await (dependencies.stop ?? stopV2Server)(child);
-    await rm(temp, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
+    stopListening?.();
+    try {
+      if (child) await (dependencies.stop ?? stopV2Server)(child);
+    } catch (error) {
+      cleanupErrors.push(Error(`Server shutdown failed: ${error?.message ?? String(error)}`, { cause: error }));
+    }
+    try {
+      await rm(temp, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
+    } catch (error) {
+      cleanupErrors.push(Error(`Fixture cleanup failed: ${temp}: ${error?.message ?? String(error)}`, { cause: error }));
+    } finally {
+      process.off("SIGINT", interrupted);
+      process.off("SIGTERM", interrupted);
+    }
   }
+  if (!probeFailed && abort.signal.aborted) {
+    probeFailed = true;
+    probeError = Error("Native probe interrupted");
+  }
+  if (cleanupErrors.length) {
+    const errors = probeFailed ? [probeError, ...cleanupErrors] : cleanupErrors;
+    throw new AggregateError(errors, errors.map((error) => error?.message ?? String(error)).join("; "),
+      probeFailed ? { cause: probeError } : undefined);
+  }
+  if (probeFailed) throw probeError;
+  console.log(`PASS: isolated OpenCode 2 native probe (${count} Agents)`);
+  return count;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

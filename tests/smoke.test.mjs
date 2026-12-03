@@ -169,10 +169,14 @@ test("does not create forbidden runtime subsystem directories", () => {
 test("keeps the production dependency surface minimal", () => {
   const packageJson = JSON.parse(readFileSync("package.json", "utf8"));
 
-  assert.deepEqual(packageJson.dependencies, {
-    "@opencode-ai/plugin": "*",
-    "@t4lly/opencode-version-adapter": "^0.4.4",
-  });
+  assert.deepEqual(Object.keys(packageJson.dependencies).sort(), [
+    "@opencode-ai/plugin",
+    "@t4lly/opencode-version-adapter",
+  ]);
+  assert.equal(packageJson.dependencies["@opencode-ai/plugin"], "*");
+  // The final audit validates the adapter range against the resolved lockfile version.
+  assert.equal(typeof packageJson.dependencies["@t4lly/opencode-version-adapter"], "string");
+  assert.ok(packageJson.dependencies["@t4lly/opencode-version-adapter"].trim());
   assert.equal("p-queue" in packageJson.dependencies, false);
 });
 
