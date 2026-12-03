@@ -1,4 +1,8 @@
-## ADDED Requirements
+## Purpose
+
+Define the optional inference-only FIFO permit policy, effective limit resolution, and host-owned inference lifecycle boundaries.
+
+## Requirements
 
 ### Requirement: Parallel Policy Resolves To One Effective Bucket
 When `parallel` is configured, FOA MUST resolve the effective inference limit in exact provider/model, provider default, then global default order, and MUST account each request only in the selected effective bucket.

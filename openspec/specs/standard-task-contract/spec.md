@@ -1,4 +1,8 @@
-## ADDED Requirements
+## Purpose
+
+Define the OpenCode-owned delegation, child Session lifecycle, depth, resume, and native contract verification boundary.
+
+## Requirements
 
 ### Requirement: OpenCode Standard Task Owns Delegation Runtime
 FOA MUST rely on the host standard delegation contract (V1 `task`, V2 `subagent`) for Agent authorization and child Session lifecycle, and MUST NOT implement a parallel FOA Task runtime. Generation-specific resume, model/variant inheritance, error, cancellation, and background semantics MUST be verified before FOA claims support, rather than assumed identical.

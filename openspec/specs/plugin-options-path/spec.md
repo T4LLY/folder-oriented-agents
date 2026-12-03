@@ -2,7 +2,7 @@
 
 Define the only FOA-specific configuration ingress and the OpenCode-owned path-discovery boundary used before hierarchy loading.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Plugin Options Are Strictly Limited
 FOA MUST accept only `preset` and `parallel` as top-level plugin options and MUST fail closed on unknown top-level fields.
@@ -36,7 +36,7 @@ When `parallel` is present, FOA MUST require a positive safe-integer global `def
 - **THEN** startup preflight fails closed
 
 ### Requirement: OpenCode Global Config Path Resolution Is Startup-Safe
-FOA MUST resolve the global OpenCode config root without calling instance-scoped SDK routes during plugin factory or initial `config` hook execution. Until an approved generation exposes the same root synchronously, FOA MUST use the audited generation-equivalent config-root contract without instance-scoped startup SDK calls; on V1 this mirrors `Global.Path.config` in one audited module only: `XDG_CONFIG_HOME` when non-empty, otherwise `homedir()/.config`, followed by `opencode`. FOA MUST NOT derive this path from cwd, git-root, worktree, or project ancestry, and MUST NOT treat `OPENCODE_CONFIG_DIR` as a replacement for `Global.Path.config`.
+FOA MUST resolve the global OpenCode config root without instance-scoped SDK calls in plugin factory or initial `config` hook. Until an approved generation exposes that root synchronously, FOA MUST use its audited equivalent. V1 MUST mirror `Global.Path.config` in one audited module: non-empty `XDG_CONFIG_HOME` else `homedir()/.config`, then `opencode`. FOA MUST NOT derive the root from cwd, git-root, worktree or project ancestry, or substitute `OPENCODE_CONFIG_DIR` for `Global.Path.config`.
 
 #### Scenario: XDG config home is available
 - **GIVEN** `XDG_CONFIG_HOME` is `/reported/config-home`

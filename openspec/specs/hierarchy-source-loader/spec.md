@@ -2,7 +2,7 @@
 
 Define how the selected FOA preset filesystem is validated and loaded into immutable compile input before ordering, prompt composition, OpenCode config mutation, or runtime resource hooks exist.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: The Root Agent Is Fixed
 FOA MUST load `<preset>/orchestrator` as the root Agent with ID `orchestrator`, depth `0`, no parent, and no required `description.md` or `parent.md`.

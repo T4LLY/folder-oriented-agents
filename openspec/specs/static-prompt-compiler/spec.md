@@ -1,4 +1,8 @@
-## ADDED Requirements
+## Purpose
+
+Define deterministic static prompt composition from canonical Markdown and reconciled direct-child order without runtime state.
+
+## Requirements
 
 ### Requirement: Markdown Canonicalization Is Deterministic
 FOA MUST remove a leading UTF-8 BOM, normalize CRLF and lone CR to LF, trim outer whitespace, preserve body formatting, and add no generated Markdown content.

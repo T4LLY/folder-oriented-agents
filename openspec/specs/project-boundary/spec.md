@@ -2,7 +2,7 @@
 
 Define the stable architectural boundary for the clean FOA reimplementation so later phases add only static configuration-compilation responsibilities and do not revive the removed Agent runtime.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: FOA Is a Static Configuration Compiler
 `folder-oriented-agents` MUST be structured as a thin OpenCode plugin whose intended responsibility is to compile filesystem Agent hierarchy data into OpenCode Agent configuration, and MUST NOT establish an independent Agent runtime.

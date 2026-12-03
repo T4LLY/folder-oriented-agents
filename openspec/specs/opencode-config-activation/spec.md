@@ -1,4 +1,8 @@
-## ADDED Requirements
+## Purpose
+
+Define static Agent configuration, host-specific registration, topology-owned permissions, and fail-closed activation across OpenCode generations.
+
+## Requirements
 
 ### Requirement: Agent Config Uses Compiled Static Sources
 FOA MUST compile each Phase E Agent into an OpenCode Agent config entry that preserves validated settings, uses the compiled static prompt, uses canonical non-root description, defaults root mode to `primary` and non-root mode to `subagent`, and preserves an explicit valid mode.
@@ -109,7 +113,7 @@ FOA MUST derive ordered readonly Agent plans from the compiled hierarchy without
 - **AND** rendering those plans to V1 produces the same Agent config as the existing public V1 compilation entry point
 
 ### Requirement: Native V2 Registry Verification Can Run In An Isolated Process
-FOA MUST provide a one-command native V2 registry and reload probe that builds the package, creates a disposable three-level hierarchy, supplies plugin configuration only to a spawned OpenCode 2 server, and verifies its live plugin and Agent registry. The probe MUST not change the user's existing OpenCode config, reuse/reload a running server, or call an LLM. It MUST stop its child process and remove the test fixture after successful and failed probes. This check MUST NOT be represented as proof of actual delegation, inference or global depth behavior.
+FOA MUST provide a one-command native V2 registry/reload probe that builds the package, creates a disposable three-level hierarchy, configures the plugin only on a spawned OpenCode 2 server, and verifies its live plugin and Agent registry. It MUST NOT alter existing user config, reuse/reload a running server or call an LLM. It MUST stop the child and remove the fixture on success and failure. This MUST NOT be claimed as proof of actual delegation, inference or global depth behavior.
 
 #### Scenario: Native test is launched without a configured server
 - **GIVEN** OpenCode 2 is installed but no FOA plugin is registered on an existing server

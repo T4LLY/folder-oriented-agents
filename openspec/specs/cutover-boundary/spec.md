@@ -1,4 +1,8 @@
-## ADDED Requirements
+## Purpose
+
+Preserve the Version 3 cutover boundary by keeping the retired runtime architecture and dependencies out of production code.
+
+## Requirements
 
 ### Requirement: Legacy Runtime Architecture Remains Absent
 FOA MUST NOT contain the previous delegation, scheduler, Task-state, persistence, Host-adapter, runtime-core, or diagnostics architecture after the Version 3 cutover.

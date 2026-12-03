@@ -2,7 +2,7 @@
 
 Define the persistent direct-child ordering metadata that stabilizes later parent routing-prompt composition without introducing runtime hierarchy state.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Order Metadata Is A Plain Agent ID Array
 FOA MUST represent `order.json` as a JSON array containing only valid Agent ID strings and MUST reject non-array JSON, non-string entries, duplicate entries, and IDs that do not match `^[a-z0-9_-]+$`.
