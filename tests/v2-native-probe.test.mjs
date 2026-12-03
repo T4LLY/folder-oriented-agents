@@ -149,7 +149,7 @@ test("native API probe reports unreachable server URL, cause and launch command"
     assert.equal(error.cause, failure);
     assert.match(error.message, /GET http:\/\/127\.0\.0\.1:4096\/api\/plugin/);
     assert.match(error.message, /ECONNREFUSED/);
-    assert.match(error.message, /opencode2 serve --hostname 127\.0\.0\.1 --port 4096/);
+    assert.match(error.message, /opencode serve --hostname 127\.0\.0\.1 --port 4096/);
     return true;
   });
 }));

@@ -29,6 +29,53 @@ test("isolated probe CLI defaults to reload and accepts an explicit real executa
   assert.throws(() => findV2Executable({ executable: "fake.cmd" }), /wrapper/);
 });
 
+test("Windows probe resolves opencode.exe from PATH without using the retired command", () => {
+  const binary = String.raw`C:\OpenCode 2\opencode.exe`;
+  const seen = [];
+  assert.equal(findV2Executable({}, {
+    platform: "win32", env: { Path: String.raw`relative;"C:\OpenCode 2";C:\Other` },
+    isExecutable(file) { seen.push(file); return file === binary; },
+  }), binary);
+  assert.deepEqual(seen, [binary]);
+});
+
+test("Windows probe bypasses npm wrappers and resolves the actual package executable", () => {
+  const binary = String.raw`C:\npm\node_modules\@opencode\cli\bin\opencode.exe`;
+  assert.equal(findV2Executable({}, {
+    platform: "win32", env: { PATH: String.raw`C:\npm` },
+    isExecutable: (file) => file === binary,
+  }), binary);
+});
+
+test("Windows probe supports the renamed local installation and explicit override", () => {
+  const binary = String.raw`C:\Local\opencode\node_modules\@opencode\cli\bin\opencode.exe`;
+  const env = { LOCALAPPDATA: String.raw`C:\Local`, PATH: "" };
+  assert.equal(findV2Executable({}, {
+    platform: "win32", env, isExecutable: (file) => file === binary,
+  }), binary);
+  const explicit = String.raw`D:\Custom\opencode.exe`;
+  assert.equal(findV2Executable({ executable: explicit }, {
+    platform: "win32", env, isExecutable: (file) => file === explicit,
+  }), explicit);
+});
+
+test("probe never falls back to a command wrapper or a relative PATH entry", () => {
+  const seen = [];
+  assert.throws(() => findV2Executable({}, {
+    platform: "win32", env: { PATH: String.raw`.;relative;C:\npm` },
+    isExecutable(file) { seen.push(file); return false; },
+  }), /not found on PATH/);
+  assert.equal(seen.length, 2);
+  assert.ok(seen.every((file) => file.endsWith("opencode.exe")));
+});
+
+test("POSIX probe resolves the new command to an absolute path", () => {
+  assert.equal(findV2Executable({}, {
+    platform: "linux", env: { PATH: ".:relative:/usr/local/bin:/usr/bin" },
+    isExecutable: (file) => file === "/usr/bin/opencode",
+  }), "/usr/bin/opencode");
+});
+
 test("isolated probe creates a three-level hierarchy and removes everything on success", async () => {
   let workDir;
   let configDir;

@@ -1,10 +1,10 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { accessSync, constants, statSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { extname, join, resolve } from "node:path";
+import { extname, join, posix, resolve, win32 } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
@@ -24,17 +24,53 @@ export function parseAutoArgs(args) {
   return options;
 }
 
-export function findV2Executable(options, { platform = process.platform, env = process.env } = {}) {
-  const executable = options.executable ?? (platform === "win32"
-    ? join(env.LOCALAPPDATA ?? "", "opencode2", "node_modules", "@opencode", "cli", "bin", "opencode.exe")
-    : "opencode2");
-  if ([".cmd", ".bat", ".ps1"].includes(extname(executable).toLowerCase())) {
-    throw Error("Use the actual OpenCode 2 executable, not a command wrapper that can override XDG_CONFIG_HOME");
+function isExecutableFile(file, platform) {
+  try {
+    if (!statSync(file).isFile()) return false;
+    if (platform !== "win32") accessSync(file, constants.X_OK);
+    return true;
+  } catch {
+    return false;
   }
-  if ((options.executable || platform === "win32") && !existsSync(executable)) {
-    throw Error(`OpenCode 2 executable not found: ${executable}. Supply --executable with the actual opencode.exe path.`);
+}
+
+export function findV2Executable(options, {
+  platform = process.platform, env = process.env, isExecutable = isExecutableFile,
+} = {}) {
+  const windows = platform === "win32";
+  const path = windows ? win32 : posix;
+  if (options.executable) {
+    if ([".cmd", ".bat", ".ps1"].includes(extname(options.executable).toLowerCase())) {
+      throw Error("Use the actual OpenCode 2 executable, not a command wrapper that can override XDG_CONFIG_HOME");
+    }
+    if (!isExecutable(options.executable, platform)) {
+      throw Error(`OpenCode 2 executable not found or not executable: ${options.executable}. Supply --executable with the actual binary path.`);
+    }
+    return options.executable;
   }
-  return executable;
+  // Resolve to an absolute executable before switching to the isolated project cwd.
+  // Do not run shell wrappers: they can reset the isolated configuration paths.
+  const pathValue = windows
+    ? Object.entries(env).find(([key]) => key.toLowerCase() === "path")?.[1]
+    : env.PATH;
+  for (const entry of (pathValue ?? "").split(path.delimiter)) {
+    const directory = windows ? entry.replace(/^"(.*)"$/, "$1") : entry;
+    if (!path.isAbsolute(directory)) continue;
+    const candidates = windows
+      ? [path.join(directory, "opencode.exe"),
+         path.join(directory, "node_modules", "@opencode", "cli", "bin", "opencode.exe")]
+      : [path.join(directory, "opencode")];
+    for (const candidate of candidates) {
+      if (isExecutable(candidate, platform)) return candidate;
+    }
+  }
+  // A standalone npm installation may expose only a command wrapper on PATH.
+  const localAppData = Object.entries(env).find(([key]) => key.toLowerCase() === "localappdata")?.[1];
+  if (windows && localAppData && path.isAbsolute(localAppData)) {
+    const candidate = path.join(localAppData, "opencode", "node_modules", "@opencode", "cli", "bin", "opencode.exe");
+    if (isExecutable(candidate, platform)) return candidate;
+  }
+  throw Error("OpenCode 2 executable not found on PATH. Supply --executable with the actual opencode binary path (not a .cmd, .bat or .ps1 wrapper).");
 }
 
 /** Load the built entrypoint through isolated OpenCode plugin discovery, not package resolution. */

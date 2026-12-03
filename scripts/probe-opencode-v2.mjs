@@ -80,7 +80,7 @@ export async function runV2Probe(input, { fetcher = fetch, log = console.log, pa
     } catch (error) {
       const reason = error?.cause?.code ?? error?.cause?.message ?? error?.message ?? String(error);
       const hint = ["127.0.0.1", "localhost"].includes(origin.hostname)
-        ? `Start OpenCode 2 in another terminal: opencode2 serve --hostname 127.0.0.1 --port ${origin.port || (origin.protocol === "https:" ? "443" : "80")}; or specify its actual address with --url.`
+        ? `Start OpenCode 2 in another terminal: opencode serve --hostname 127.0.0.1 --port ${origin.port || (origin.protocol === "https:" ? "443" : "80")}; or specify its actual address with --url.`
         : "Check that the OpenCode 2 server is reachable at the supplied --url.";
       throw Object.assign(new Error(`${method} ${url.href}: connection failed (${reason}). ${hint}`, { cause: error }), { transient: true });
     }
