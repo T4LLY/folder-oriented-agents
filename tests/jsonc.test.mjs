@@ -29,3 +29,11 @@ test("rejects unterminated block comments", () => {
 test("keeps non-JSONC syntax invalid", () => {
   assert.throws(() => parseJsonc("{'enabled': true}"), SyntaxError);
 });
+
+test("rejects commas without a preceding value even with comments", () => {
+  for (const input of ['{,}', '[,]', '{/*comment*/,}', '[//comment\n,]', '{"options":[,]}', '{"x":,}', '[1,,]', '{"x":1,,}']) {
+    assert.throws(() => parseJsonc(input), SyntaxError, input);
+  }
+  assert.deepEqual(parseJsonc('[{}, [], "[", false, null, 0, /* comment */]'), [{}, [], "[", false, null, 0]);
+  assert.deepEqual(parseJsonc('{"empty": [], "nested": {"a": 1,},}'), { empty: [], nested: { a: 1 } });
+});

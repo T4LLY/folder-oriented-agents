@@ -24,13 +24,12 @@ interface Waiter {
   readonly bucketKey: string;
   readonly resolve: () => void;
   readonly reject: (error: Error) => void;
-  canceled: boolean;
 }
 
 interface BucketState {
   readonly limit: number;
   active: number;
-  readonly queue: Waiter[];
+  readonly queue: Set<Waiter>;
 }
 
 function globalBucket(limit: number): ResolvedInferenceBucket {
@@ -103,9 +102,8 @@ export class KeyedInferenceLimiter implements InferenceLimiter {
         bucketKey: resolved.key,
         resolve,
         reject,
-        canceled: false,
       };
-      bucket.queue.push(waiter);
+      bucket.queue.add(waiter);
       this.#waitingBySession.set(input.sessionID, waiter);
     });
   }
@@ -141,7 +139,6 @@ export class KeyedInferenceLimiter implements InferenceLimiter {
     this.#disposed = true;
 
     for (const waiter of this.#waitingBySession.values()) {
-      waiter.canceled = true;
       waiter.reject(disposedError(waiter.sessionID));
     }
     this.#waitingBySession.clear();
@@ -152,23 +149,22 @@ export class KeyedInferenceLimiter implements InferenceLimiter {
   #getBucket(resolved: ResolvedInferenceBucket): BucketState {
     const existing = this.#buckets.get(resolved.key);
     if (existing !== undefined) return existing;
-    const created: BucketState = { limit: resolved.limit, active: 0, queue: [] };
+    const created: BucketState = { limit: resolved.limit, active: 0, queue: new Set<Waiter>() };
     this.#buckets.set(resolved.key, created);
     return created;
   }
 
   #cancelWaiter(waiter: Waiter, error: Error): void {
-    if (waiter.canceled) return;
-    waiter.canceled = true;
+    this.#buckets.get(waiter.bucketKey)?.queue.delete(waiter);
     this.#waitingBySession.delete(waiter.sessionID);
     waiter.reject(error);
   }
 
   #promote(bucketKey: string, bucket: BucketState): void {
     while (bucket.active < bucket.limit) {
-      const waiter = bucket.queue.shift();
+      const waiter = bucket.queue.values().next().value;
       if (waiter === undefined) break;
-      if (waiter.canceled) continue;
+      bucket.queue.delete(waiter);
 
       this.#waitingBySession.delete(waiter.sessionID);
       this.#heldBySession.set(waiter.sessionID, bucketKey);
@@ -176,6 +172,6 @@ export class KeyedInferenceLimiter implements InferenceLimiter {
       waiter.resolve();
     }
 
-    if (bucket.active === 0 && bucket.queue.length === 0) this.#buckets.delete(bucketKey);
+    if (bucket.active === 0 && bucket.queue.size === 0) this.#buckets.delete(bucketKey);
   }
 }

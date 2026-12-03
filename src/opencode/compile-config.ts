@@ -49,13 +49,10 @@ export function planOpenCodeConfig(config: ConfigHookInput, hierarchy: CompiledH
     fail(`FOA Agent collision: ${collisions.join(", ")}`);
   }
 
-  const nextAgents: Record<string, HookSafeAgentConfig | ConfigAgent | undefined> = {
-    ...(config.agent ?? {}),
-  };
-
-  for (const plan of planHierarchyAgents(hierarchy)) {
-    nextAgents[plan.id] = renderV1Agent(plan);
-  }
+  const nextAgents: Record<string, HookSafeAgentConfig | ConfigAgent | undefined> = Object.fromEntries([
+    ...Object.entries(config.agent ?? {}),
+    ...planHierarchyAgents(hierarchy).map((plan) => [plan.id, renderV1Agent(plan)] as const),
+  ]);
 
   return Object.freeze({
     agent: nextAgents,

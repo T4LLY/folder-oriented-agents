@@ -45,24 +45,31 @@ function stripComments(text: string): string {
 
 function stripTrailingCommas(text: string): string {
   let output = "";
+  let previous = "";
   for (let index = 0; index < text.length; index += 1) {
     const character = text.charAt(index);
     if (character === '"') {
       const end = findStringEnd(text, index);
       output += text.slice(index, end + 1);
       index = end;
+      previous = '"';
       continue;
     }
 
     if (character === ",") {
       let lookahead = index + 1;
       while (isJsonWhitespace(text.charAt(lookahead))) lookahead += 1;
-      if (["}", "]"].includes(text.charAt(lookahead))) {
+      // An empty container or a missing value is not a trailing comma.
+      // Keep the original previous token even when a comma is removed.
+      if (previous !== "" && !["{", "[", ",", ":"].includes(previous) &&
+          ["}", "]"].includes(text.charAt(lookahead))) {
         output += " ";
+        previous = character;
         continue;
       }
     }
     output += character;
+    if (!isJsonWhitespace(character)) previous = character;
   }
   return output;
 }

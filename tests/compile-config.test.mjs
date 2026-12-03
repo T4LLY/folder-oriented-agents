@@ -230,3 +230,24 @@ test("planning is side-effect free and returns a complete next config snapshot",
     await cleanup(result);
   }
 });
+
+test("V1 registers prototype-like Agent IDs as own data properties", async () => {
+  const result = await compiledFixture({}, async (paths) => {
+    for (const id of ["__proto__", "constructor", "__"]) await addChild(paths.orchestratorRoot, id);
+  });
+  try {
+    const config = { agent: { existing: { prompt: "keep" } } };
+    installOpenCodeConfig(config, result.compiled);
+    assert.equal(Object.getPrototypeOf(config.agent), Object.prototype);
+    for (const id of ["__proto__", "constructor", "__"]) {
+      assert.equal(Object.hasOwn(config.agent, id), true);
+      assert.equal(config.agent[id].prompt, `${id} prompt`);
+      assert.equal(config.agent.orchestrator.permission.task[id], "allow");
+    }
+    assert.deepEqual(config.agent.existing, { prompt: "keep" });
+    assert.equal(Object.hasOwn(JSON.parse(JSON.stringify(config.agent)), "__proto__"), true);
+    assert.throws(() => installOpenCodeConfig({ agent: JSON.parse('{"__proto__":{}}') }, result.compiled), /FOA Agent collision: __proto__/);
+  } finally {
+    await cleanup(result);
+  }
+});

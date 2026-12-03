@@ -31,14 +31,41 @@ function equal(actual: unknown, expected: unknown): boolean {
   return Object.keys(a).length === keys.length && keys.every((key) => Object.hasOwn(a, key) && equal(a[key], b[key]));
 }
 
-function hasWildcard(value: string): boolean {
-  return /[?*]/.test(value);
+// OpenCode V2 Wildcard.match normalizes separators and treats a final
+// " *" as optional. Older V2 hosts also ignore case on Windows. Fold case
+// conservatively for the audit so a potentially overlapping rule is never
+// discarded on those hosts (including when a probe is run remotely).
+function actionPatterns(pattern: string): string[] {
+  const normalized = pattern.replaceAll("\\", "/");
+  return normalized.endsWith(" *") ? [normalized, normalized.slice(0, -2)] : [normalized];
 }
 
-function globPattern(glob: string): RegExp {
-  const source = [...glob].map((character) =>
-    character === "*" ? ".*" : character === "?" ? "." : character.replace(/[\\^$.|+()[\]{}]/g, "\\$&")).join("");
-  return new RegExp(`^${source}$`, "s");
+function canMatchSameAction(left: string, right: string): boolean {
+  // Explore pairs of glob positions. A star may consume a character or
+  // advance without consuming one; '?' consumes exactly one UTF-16 unit.
+  // A shared star self-loop need not be visited to establish intersection.
+  const pending: [number, number][] = [[0, 0]];
+  const seen = new Set<string>();
+  while (pending.length > 0) {
+    const [i, j] = pending.pop()!;
+    const key = `${i}:${j}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (i === left.length && j === right.length) return true;
+    const a = left[i];
+    const b = right[j];
+    if (a === "*") pending.push([i + 1, j]);
+    if (b === "*") pending.push([i, j + 1]);
+    if (a === undefined || b === undefined || (a === "*" && b === "*")) continue;
+    if (a === "*" || b === "*" || a === "?" || b === "?" || a.toUpperCase() === b.toUpperCase()) {
+      pending.push([a === "*" ? i : i + 1, b === "*" ? j : j + 1]);
+    }
+  }
+  return false;
+}
+
+function actionsOverlap(left: string, right: string): boolean {
+  return actionPatterns(left).some((a) => actionPatterns(right).some((b) => canMatchSameAction(a, b)));
 }
 
 /**
@@ -99,18 +126,14 @@ export async function auditV2Activation(context: unknown, plans: readonly AgentP
     const expected = permissions[plan.id]?.flatMap((group) =>
       group.rules.map((rule) => ({ action: group.permission, resource: rule.pattern, effect: rule.action }))) ?? [];
     const namespaces = new Set(expected.map((rule) => rule.action));
-    const wildcardNamespaces = [...namespaces].filter(hasWildcard).map(globPattern);
-    // Only rules for these actions (or wildcard actions) can change FOA's policy.
-    // Later host transforms may append unrelated read/edit/etc. rules without
-    // changing the last-match decisions for FOA's own permission namespaces.
-    // A FOA wildcard namespace (for example "*") covers concrete actions, so a
-    // later concrete host rule matched by it does override FOA's decision.
+    // Preserve the ordered suffix for all potentially overlapping action
+    // patterns. Disjoint host rules cannot change these last-match decisions.
+    // This is only an audit; actual permission enforcement stays in OpenCode.
     const relevant = Array.isArray(agent.permissions)
       ? agent.permissions.filter((value) => {
         const rule = record(value);
         const action = rule?.action;
-        return typeof action !== "string" || namespaces.has(action) || hasWildcard(action) ||
-          wildcardNamespaces.some((pattern) => pattern.test(action));
+        return typeof action !== "string" || [...namespaces].some((namespace) => actionsOverlap(namespace, action));
       })
       : [];
     const tail = relevant.slice(-expected.length);

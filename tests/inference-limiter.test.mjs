@@ -161,3 +161,50 @@ test("dispose rejects waiters, clears accounting, and rejects future acquire", a
   );
   limiter.release("held");
 });
+
+test("cancel removes a queued Session and reacquiring it joins the FIFO tail", async () => {
+  const limiter = new KeyedInferenceLimiter({ default: 1 });
+  const acquire = (sessionID) => limiter.acquire({ sessionID, providerID: "p", modelID: "m" });
+  await acquire("held");
+  const canceled = acquire("reused");
+  const next = acquire("next");
+  limiter.cancel("reused");
+  await assert.rejects(canceled, /canceled/);
+  const reused = acquire("reused");
+  limiter.release("held");
+  await next;
+  assert.equal(await pendingAfterTurn(reused), true);
+  limiter.release("next");
+  await reused;
+  limiter.release("reused");
+  limiter.dispose();
+});
+
+test("cancellation churn does not retain rejected waiters while a permit stays held", async () => {
+  const { execFileSync } = await import("node:child_process");
+  const moduleURL = new URL("../dist/resource/inference-limiter.js", import.meta.url).href;
+  const script = `
+    import { KeyedInferenceLimiter } from ${JSON.stringify(moduleURL)};
+    const limiter = new KeyedInferenceLimiter({ default: 1 });
+    const acquire = sessionID => limiter.acquire({ sessionID, providerID: "p", modelID: "m" });
+    const churn = async count => {
+      for (let i = 0; i < count; i++) {
+        const waiting = acquire("waiting");
+        limiter.cancel("waiting");
+        await waiting.catch(() => {});
+      }
+      await new Promise(resolve => setImmediate(resolve));
+      global.gc();
+      global.gc();
+      return process.memoryUsage().heapUsed;
+    };
+    await acquire("held");
+    const before = await churn(1000);
+    const after = await churn(30000);
+    console.log(after - before);
+    limiter.release("held");
+    limiter.dispose();
+  `;
+  const growth = Number(execFileSync(process.execPath, ["--expose-gc", "--input-type=module", "-e", script], { encoding: "utf8", timeout: 30000 }).trim());
+  assert.ok(Number.isFinite(growth) && growth < 8 * 1024 * 1024, `retained heap grew by ${growth} bytes`);
+});
