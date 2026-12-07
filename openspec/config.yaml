@@ -28,6 +28,10 @@ context: |
     FOA must not write either generation's subagent-depth setting.
   - No custom delegation tools, Task state, scheduler, SQLite, HostAdapter,
     dynamic hierarchy injection, or private OpenCode imports.
+  - The optional FOA-root config.json stores only the global next-startup preset.
+    The preset command saves configuration, not runtime state; it must not reload
+    or restart OpenCode. The user controls service restart. Historical Version 3
+    prohibitions on a runtime config file do not prohibit this narrow contract.
   - The prior 1,200 nonblank-LOC ceiling and 700-1,050 recommendation are revoked.
     Review separation of responsibilities and per-file complexity instead;
     no aggregate LOC quota or audit failure may be introduced.

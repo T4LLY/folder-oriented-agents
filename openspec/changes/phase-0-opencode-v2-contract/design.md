@@ -79,3 +79,13 @@ These questions are explicit gates for later implementation, not authorization t
 - Depend on a private OpenCode import or inject native configs through a compatibility shim.
 - Automatically set global `subagent_depth` on either generation.
 - Declare V2 supported after plugin load alone.
+
+## Phase 6: Next-startup preset selection
+
+The global file is `<OpenCode global config>/folder-oriented-agents/config.json`, with content `{"preset":"coding"}`. The existing global path resolver remains the only path authority. The FOA root is already used for `presets/`; this is not a new project configuration mechanism. Validate options even when the file overrides `preset`; use file > explicit option > `default`, and never hide a malformed existing file by fallback. No automatic migration/write at startup. `parallel` remains entirely in plugin options. The file is shared by both generations using the same root; this is deliberately global, not a session preference.
+
+The V2 TUI entrypoint uses OVA's verified app-slot TUI adapter and Promise-compatible server RPC, with FOA-specific listing and save decisions owned by the server. Display active and saved selections distinctly; never accept a path from the TUI. Use a read-only preflight of the existing compiler (separate order planning from order writes, since the current loader reconciles `order.json` during load). Host collision checks at actual startup are still required; the live registry includes the outgoing preset and cannot establish what will be registered in a fresh service. No special V1 TUI behavior is inferred.
+
+Save only the selection file using the existing atomic-write pattern and a root-scoped concurrency strategy. A successful save is not a guarantee of future activation. No FOA-driven location reload or service restart; independent host reinitialization uses normal startup semantics. Running services keep the original immutable plan, including its limiter bindings. Existing Session references after restart are a host responsibility, and users must control service restart timing.
+
+The current final audit explicitly forbids `config.json` and permits only the OVA root runtime import. Implementation must narrow the file exception to the dedicated selection module and permit the public OVA TUI subpath without relaxing any legacy runtime/private import restrictions. Historical Version 3 documentation and archived changes remain untouched. The existing native registry/reload probe remains a separate test, not a production reload mechanism.

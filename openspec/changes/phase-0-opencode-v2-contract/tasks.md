@@ -38,3 +38,13 @@
 - [ ] 5.3 Run CI with published dependencies, OpenSpec strict validation, and actual native E2E before release tagging. Version 0.0.5 exports the V2 loader but does not claim completed native E2E.
 
 - [x] 5.4 Add a self-contained native V2 Agent registry/reload probe that starts and tears down a dedicated server, without changing user config or invoking an LLM. Unit-test fixture creation, startup environment, and cleanup on success/failure. Real-binary execution remains 5.1.
+
+## 6. Phase 6 — Preset command (contract amendment; implementation pending)
+
+- [ ] 6.1 Review and approve the selection file schema, global scope and file > plugin option > default precedence; strictly validate the amended OpenSpec.
+- [ ] 6.2 Upgrade the verified OVA dependency and lock consistently; implement shared startup selection parsing, path safety and atomic save under the existing FOA root. Preserve V1 fallback and parallel semantics.
+- [ ] 6.3 Provide read-only candidate compiler preflight, separating order planning from writes; keep fresh activation collision checks and existing compiler behavior.
+- [ ] 6.4 Add V2 native `/preset` via the OVA TUI and server RPC boundary with listing, active/saved distinction, direct selection, cancellation, stale context rejection, error reporting and restart-required notice. Do not implement reload/restart or live rebinding.
+- [ ] 6.5 Narrow final audit exceptions and update audit tests, documentation and package exports; retain all legacy runtime and private import restrictions.
+- [ ] 6.6 Test precedence, malformed/absent files, traversal and links, failed preflight, cancellation, atomic failure and concurrent writes; assert no host or source mutation on save and V1 regression compatibility.
+- [ ] 6.7 Run `npm run check`, `openspec validate --all --strict`, and native isolated V2 command/save/restart verification. Record unavailable checks as pending. Do not close outstanding Phase 5 verification or tag release on mock evidence.

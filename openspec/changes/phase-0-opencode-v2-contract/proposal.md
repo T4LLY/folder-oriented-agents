@@ -31,3 +31,7 @@ Phase 0 changes OpenSpec and repository audit rules only; it does not announce o
 ### Unchanged Capabilities
 
 - `child-order`, `static-prompt-compiler`, `cutover-boundary`: generation-neutral semantics remain unchanged.
+
+## Phase 6 — Preset selection contract amendment
+
+Extend the sole active V2 change rather than rewriting the archived A–J history or declaring Phase 5 native gates complete. The approved direction is to reuse the existing global FOA directory, expose `/preset` through OVA, save only a next-startup preset choice, and let the user restart the service. A new narrow `config.json` contract supersedes the old plugin-options-only ingress for preset selection; `parallel` remains a plugin option. Existing plugin `preset` remains a fallback when no selection file exists. The file takes precedence when present, so a successful command is not defeated by a previously configured option. No host storage, automatic restart/reload, live registration, session binding or legacy runtime restoration is in scope. The filename/schema and precedence are the proposed concrete contract for review. This amendment updates specifications only; implementation, audits, dependency upgrade and native verification are subsequent tasks. `cutover-boundary` is modified only to clarify this new exception.
