@@ -5,12 +5,10 @@ import {
 } from "@t4lly/opencode-version-adapter";
 
 import { parsePluginOptions } from "../config/options.js";
-import { getPresetPaths } from "../config/preset.js";
-import { compileHierarchyPrompts } from "../hierarchy/compiler.js";
-import { planHierarchyAgents } from "../hierarchy/agent-plan.js";
-import { loadHierarchy } from "../hierarchy/loader.js";
+import { resolveStartupPreset } from "../config/preset-selection.js";
+import { compileV2Preset } from "./preset-preflight.js";
+import { registerPresetRpc } from "./preset-rpc.js";
 import { createResourceBindings } from "./resource-hooks.js";
-import { planV2AgentBindings } from "./v2-permission.js";
 import { auditV2Activation } from "./v2-activation-audit.js";
 
 const SERVICE_NAME = "folder-oriented-agents";
@@ -25,11 +23,8 @@ export async function prepareV2Setup(context: unknown): Promise<Cleanup | void> 
     ? Reflect.get(context, "options")
     : undefined;
   const options = parsePluginOptions(rawOptions);
-  const hierarchy = compileHierarchyPrompts(
-    await loadHierarchy(getPresetPaths(options.preset).orchestratorRoot),
-  );
-  const plans = planHierarchyAgents(hierarchy);
-  const agentBindings = planV2AgentBindings(plans);
+  const { preset, paths } = await resolveStartupPreset(options.preset);
+  const { plans, bindings: agentBindings } = await compileV2Preset(paths, true);
 
   let active = false;
   const resources = options.parallel === undefined ? undefined : createResourceBindings({
@@ -49,7 +44,11 @@ export async function prepareV2Setup(context: unknown): Promise<Cleanup | void> 
         CAPABILITIES.hostEventDelivery,
       ]),
     ],
-    bindings: { ...agentBindings, ...resources },
+    optionalPluginRpc: true,
+    async createBindings({ pluginRpc }) {
+      if (pluginRpc) await registerPresetRpc(pluginRpc, paths, preset, options.preset, () => active);
+      return { ...agentBindings, ...resources };
+    },
   });
 
   let cleanup: Cleanup | void = undefined;

@@ -153,7 +153,7 @@ function rebuildHierarchy(hierarchy: Hierarchy, plans: readonly OrderPlan[]): Hi
   });
 }
 
-export async function reconcileHierarchyOrder(hierarchy: Hierarchy): Promise<Hierarchy> {
+export async function reconcileHierarchyOrder(hierarchy: Hierarchy, writeMetadata = true): Promise<Hierarchy> {
   const plans: OrderPlan[] = [];
 
   // Read and validate every order file before mutating any metadata.
@@ -162,7 +162,7 @@ export async function reconcileHierarchyOrder(hierarchy: Hierarchy): Promise<Hie
   }
 
   for (const plan of plans) {
-    if (plan.shouldWrite) await writeOrderAtomically(plan.orderPath, plan.nextOrder);
+    if (writeMetadata && plan.shouldWrite) await writeOrderAtomically(plan.orderPath, plan.nextOrder);
   }
 
   return rebuildHierarchy(hierarchy, plans);

@@ -135,7 +135,7 @@ test("hierarchy failure rejects startup without SDK logging re-entry", async () 
   try {
     const fake = createClient();
     await withXdgConfig(join(base, "xdg"), async () => {
-      await assert.rejects(() => plugin({ client: fake.client }), /Root Agent directory does not exist/);
+      await assert.rejects(() => plugin({ client: fake.client }), /Root Agent directory does not exist|Preset is not an ordinary direct-child directory|Preset directory could not be listed/);
     });
     assert.equal(fake.pathCalls, 0);
     assert.deepEqual(fake.logs, []);
@@ -203,6 +203,7 @@ test("built plugin imports only the approved runtime adapter", () => {
   assert.deepEqual(thirdParty, [
     [join("dist", "opencode", "plugin.js"), "@t4lly/opencode-version-adapter"],
     [join("dist", "opencode", "v2-plugin.js"), "@t4lly/opencode-version-adapter"],
+    [join("dist", "tui.js"), "@t4lly/opencode-version-adapter/tui"],
   ]);
 });
 
@@ -290,4 +291,27 @@ test("config collision keeps parallel resource hooks inactive", async () => {
   } finally {
     await rm(fixture.base, { recursive: true, force: true });
   }
+});
+
+
+test("V1 startup honors the saved preset over plugin options without creating runtime state", async () => {
+  const fixture = await createPresetConfig();
+  try {
+    await withXdgConfig(fixture.xdgConfigHome, async () => {
+      const root = join(fixture.xdgConfigHome, "opencode", "folder-oriented-agents");
+      const candidate = join(root, "presets", "coding", "orchestrator");
+      await mkdir(candidate, { recursive: true });
+      await writeFile(join(candidate, "agent.md"), "coding prompt");
+      await writeFile(join(candidate, "settings.json"), "{}");
+      const file = join(root, "config.json");
+      await writeFile(file, '{"preset":"coding"}');
+      const fake = createClient();
+      const hooks = await plugin({ client: fake.client }, { preset: "default" });
+      const config = {};
+      await hooks.config(config);
+      assert.equal(config.agent.orchestrator.prompt, "coding prompt");
+      assert.equal(readFileSync(file, "utf8"), '{"preset":"coding"}');
+      assert.equal(fake.pathCalls, 0);
+    });
+  } finally { await rm(fixture.base, { recursive: true, force: true }); }
 });

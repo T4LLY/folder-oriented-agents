@@ -1,6 +1,6 @@
 {
   "name": "folder-oriented-agents",
-  "version": "0.0.8",
+  "version": "0.0.9",
   "private": false,
   "type": "module",
   "description": "Compile folder-oriented Agent hierarchies into OpenCode Agent configuration.",
@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@opencode-ai/plugin": "*",
-    "@t4lly/opencode-version-adapter": "^0.5.4"
+    "@t4lly/opencode-version-adapter": "^0.5.5"
   },
   "devDependencies": {
     "@types/node": "22.15.29",
@@ -31,6 +31,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./tui": {
+      "types": "./dist/tui.d.ts",
+      "import": "./dist/tui.js"
     }
   },
   "files": [

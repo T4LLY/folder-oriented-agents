@@ -6,7 +6,7 @@ import {
 } from "@t4lly/opencode-version-adapter";
 
 import { parsePluginOptions } from "../config/options.js";
-import { getPresetPaths } from "../config/preset.js";
+import { resolveStartupPreset } from "../config/preset-selection.js";
 import { compileHierarchyPrompts } from "../hierarchy/compiler.js";
 import { loadHierarchy } from "../hierarchy/loader.js";
 import { installOpenCodeConfig } from "./compile-config.js";
@@ -71,7 +71,7 @@ async function createV1ResourceHooks(
 const FolderOrientedAgentsPlugin: Plugin = async (input, rawOptions) => {
   let active = false;
   const options = parsePluginOptions(rawOptions);
-  const paths = getPresetPaths(options.preset);
+  const { paths } = await resolveStartupPreset(options.preset);
   const hierarchy = await loadHierarchy(paths.orchestratorRoot);
   const compiledHierarchy = compileHierarchyPrompts(hierarchy);
   const resourceHooks =

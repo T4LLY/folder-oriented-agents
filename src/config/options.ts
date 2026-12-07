@@ -1,4 +1,4 @@
-import { isAbsolute } from "node:path";
+import { isAbsolute, win32 } from "node:path";
 
 import { FolderOrientedAgentsError } from "../errors.js";
 
@@ -54,7 +54,7 @@ export function parsePreset(value: unknown): string {
   if (value === undefined) return DEFAULT_PRESET;
   if (typeof value !== "string" || value.length === 0) fail("preset must be a non-empty string");
   if (value === "." || value === "..") fail("preset must be a direct-child directory name");
-  if (value.includes("/") || value.includes("\\") || value.includes("\0") || isAbsolute(value)) {
+  if (value.includes("/") || value.includes("\\") || value.includes("\0") || isAbsolute(value) || win32.isAbsolute(value) || /^[A-Za-z]:/.test(value)) {
     fail("preset must be a direct-child directory name");
   }
   return value;

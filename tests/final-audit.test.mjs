@@ -80,6 +80,7 @@ test("final audit allows real built-ins, internal modules, OVA and public host t
     type Host = import("@opencode-ai/plugin").Plugin;
     import { type PluginInput } from "@opencode-ai/plugin";
     import "@t4lly/opencode-version-adapter";
+    import "@t4lly/opencode-version-adapter/tui";
     const example = 'import "unapproved"';
     // import "unapproved";
   `);
@@ -92,6 +93,7 @@ test("final audit rejects unapproved module references in source and emitted JS"
   t.after(async () => rm(root, { recursive: true, force: true }));
   const source = join(root, "src", "bad.ts");
   for (const [code, diagnostic] of [
+    ['import "@t4lly/opencode-version-adapter/private";', /unapproved module import/],
     ['import "unapproved-runtime-package";', /unapproved module import/],
     ['export * from "unapproved";', /unapproved module import/],
     ['import(/* comment */ `unapproved`);', /unapproved module import/],

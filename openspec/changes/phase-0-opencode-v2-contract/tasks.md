@@ -43,8 +43,10 @@
 
 - [ ] 6.1 Review and approve the selection file schema, global scope and file > plugin option > default precedence; strictly validate the amended OpenSpec.
 - [ ] 6.2 Upgrade the verified OVA dependency and lock consistently; implement shared startup selection parsing, path safety and atomic save under the existing FOA root. Preserve V1 fallback and parallel semantics.
-- [ ] 6.3 Provide read-only candidate compiler preflight, separating order planning from writes; keep fresh activation collision checks and existing compiler behavior.
-- [ ] 6.4 Add V2 native `/preset` via the OVA TUI and server RPC boundary with listing, active/saved distinction, direct selection, cancellation, stale context rejection, error reporting and restart-required notice. Do not implement reload/restart or live rebinding.
-- [ ] 6.5 Narrow final audit exceptions and update audit tests, documentation and package exports; retain all legacy runtime and private import restrictions.
+- [x] 6.3 Provide read-only candidate compiler preflight, separating order planning from writes; keep fresh activation collision checks and existing compiler behavior.
+- [x] 6.4 Add V2 native `/preset` via the OVA TUI and server RPC boundary with listing, active/saved distinction, direct selection, cancellation, stale context rejection, error reporting and restart-required notice. Do not implement reload/restart or live rebinding.
+- [x] 6.5 Narrow final audit exceptions and update audit tests, documentation and package exports; retain all legacy runtime and private import restrictions.
 - [ ] 6.6 Test precedence, malformed/absent files, traversal and links, failed preflight, cancellation, atomic failure and concurrent writes; assert no host or source mutation on save and V1 regression compatibility.
 - [ ] 6.7 Run `npm run check`, `openspec validate --all --strict`, and native isolated V2 command/save/restart verification. Record unavailable checks as pending. Do not close outstanding Phase 5 verification or tag release on mock evidence.
+
+Implementation evidence: FOA 0.0.9 implements the shared startup selection, read-only compiler, atomic save with an exclusive cross-process lock, and native TUI entrypoint through OVA 0.5.5. Six new focused tests pass against the locally built OVA TUI adapter; the selected regression suite reports 30 passed and one Windows-only skip. Both repository audits pass. Registry metadata and integrity for OVA 0.5.5, public OpenCode plugin types, full dependency-backed CI, strict OpenSpec validation and isolated real-host restart evidence are unavailable here; 6.2, 6.6 and 6.7 remain pending. No Phase 5 gates are closed.

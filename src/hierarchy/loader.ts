@@ -106,7 +106,7 @@ function sortDirectoryEntries(entries: readonly Dirent[]): readonly Dirent[] {
   return [...entries].sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
 }
 
-export async function loadHierarchy(orchestratorRoot: string): Promise<Hierarchy> {
+export async function loadHierarchy(orchestratorRoot: string, writeOrderMetadata = true): Promise<Hierarchy> {
   await requireOrdinaryDirectory(orchestratorRoot, "Root Agent directory");
 
   if (basename(resolve(orchestratorRoot)) !== ROOT_AGENT_ID) {
@@ -186,5 +186,5 @@ export async function loadHierarchy(orchestratorRoot: string): Promise<Hierarchy
     maxDepth,
   });
 
-  return reconcileHierarchyOrder(hierarchy);
+  return reconcileHierarchyOrder(hierarchy, writeOrderMetadata);
 }

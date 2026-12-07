@@ -182,8 +182,12 @@ test("cancel removes a queued Session and reacquiring it joins the FIFO tail", a
 
 test("cancellation churn does not retain rejected waiters while a permit stays held", async () => {
   const { execFileSync } = await import("node:child_process");
+  const { mkdtemp, readFile, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
   const moduleURL = new URL("../dist/resource/inference-limiter.js", import.meta.url).href;
   const script = `
+    import { writeFileSync } from "node:fs";
     import { KeyedInferenceLimiter } from ${JSON.stringify(moduleURL)};
     const limiter = new KeyedInferenceLimiter({ default: 1 });
     const acquire = sessionID => limiter.acquire({ sessionID, providerID: "p", modelID: "m" });
@@ -201,10 +205,27 @@ test("cancellation churn does not retain rejected waiters while a permit stays h
     await acquire("held");
     const before = await churn(1000);
     const after = await churn(30000);
-    console.log(after - before);
     limiter.release("held");
     limiter.dispose();
+    writeFileSync(process.argv[1], JSON.stringify({ before, after }), "utf8");
   `;
-  const growth = Number(execFileSync(process.execPath, ["--expose-gc", "--input-type=module", "-e", script], { encoding: "utf8", timeout: 30000 }).trim());
-  assert.ok(Number.isFinite(growth) && growth < 8 * 1024 * 1024, `retained heap grew by ${growth} bytes`);
+  const directory = await mkdtemp(join(tmpdir(), "foa-heap-churn-"));
+  try {
+    const resultPath = join(directory, "measurement.json");
+    // Do not inherit the test runner's private child context or parse reporter output.
+    const env = { ...process.env };
+    delete env.NODE_TEST_CONTEXT;
+    execFileSync(process.execPath, ["--expose-gc", "--input-type=module", "-e", script, resultPath], {
+      env,
+      encoding: "utf8",
+      timeout: 30000,
+    });
+    const { before, after } = JSON.parse(await readFile(resultPath, "utf8"));
+    assert.ok(Number.isSafeInteger(before) && before > 0, `invalid baseline heap: ${before}`);
+    assert.ok(Number.isSafeInteger(after) && after > 0, `invalid final heap: ${after}`);
+    const growth = after - before;
+    assert.ok(growth < 8 * 1024 * 1024, `retained heap grew by ${growth} bytes`);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

@@ -6,9 +6,15 @@ The current normative contracts are in `openspec/specs/`; `docs/folder-oriented-
 
 ## OpenCode compatibility
 
-OpenCode v1 retains its `server` entrypoint; OpenCode v2 exports `setup` through OVA. The dependency target is now `^0.5.4` because the previously declared 0.4.4 is unavailable from the public npm registry. Typecheck, tests and native V2 verification with the published adapter are required before declaring compatibility.
+OpenCode v1 retains its `server` entrypoint; OpenCode v2 exports `setup` through OVA. The dependency target is now `^0.5.5` for the verified OVA app-slot TUI adapter and Promise-compatible RPC bridge. Typecheck, tests and native V2 verification with the published adapter are required before declaring compatibility.
 
 The optional inference limiter is wired through `@t4lly/opencode-version-adapter` for the shared model-request, before-tool, host-event, and lifecycle capabilities. FOA config activation remains on the public V1 `config` hook. The host alone owns `subagent_depth` (V1) and `experimental.subagent_depth` (V2); FOA does not set either. The V2 `setup` entrypoint is exported; OpenCode owns cross-plugin transform scheduling and namespace arbitration.
+
+## Preset selection (V2 TUI)
+
+`/preset` lists the active and saved next-startup choices; `/preset coding` saves directly. The selection is stored in `<OpenCode global config>/folder-oriented-agents/config.json` as strict JSON `{"preset":"coding"}`. Both generations use file > plugin option > default. The `parallel` option is unchanged. The command does not reload the service, mutate the active registry, or invoke an LLM. Restart the OpenCode service yourself to apply the saved selection. A successful save does not prove startup activation. An invalid existing file must be repaired manually. Concurrent saves use an exclusive temporary selection lock. If a service crashes during a save and leaves `config.json.lock`, stop all FOA services before removing that stale lock.
+
+The command uses OVA's V2 TUI and RPC capabilities. If another plugin registers `/preset`, avoid enabling both competing commands; FOA does not arbitrate host command collisions. V1 can read the same file but does not expose this TUI command.
 
 ## Current implementation phase
 

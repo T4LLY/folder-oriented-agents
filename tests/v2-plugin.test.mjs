@@ -258,3 +258,31 @@ test("early Agent list cannot detect an Agent inserted before registration trans
   assert.equal(typeof plugin.setup, "function");
   await cleanup();
 }));
+
+test("saved preset affects only fresh V2 activation, not the running registry", () => fixture(async () => {
+  const root = join(process.env.XDG_CONFIG_HOME, "opencode", "folder-oriented-agents");
+  const candidate = join(root, "presets", "coding", "orchestrator");
+  await mkdir(candidate, { recursive: true });
+  await writeFile(join(candidate, "agent.md"), "coding prompt");
+  await writeFile(join(candidate, "settings.json"), "{}");
+  const ctx = host();
+  let handlers;
+  ctx.rpc = { async register(_definition, callbacks) {
+    handlers = callbacks;
+    return { async dispose() {}, events: { async emit() {} } };
+  } };
+  const cleanup = await prepareV2Setup(ctx);
+  try {
+    const list = await handlers.list({});
+    assert.equal(list.active, "default");
+    const result = await handlers.save({ generation: list.generation, preset: "coding" });
+    assert.equal(result.ok, true, result.message);
+    assert.deepEqual([...ctx.agents.keys()], ["orchestrator", "child"]);
+  } finally { await cleanup(); }
+  const next = host({ options: { preset: "default" } });
+  const dispose = await prepareV2Setup(next);
+  try {
+    assert.deepEqual([...next.agents.keys()], ["orchestrator"]);
+    assert.equal(next.agents.get("orchestrator").system, "coding prompt");
+  } finally { await dispose(); }
+}));

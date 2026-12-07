@@ -93,7 +93,7 @@ function auditImports(source, file, treeRoot, allowHostTypes) {
     } else if (isPrivateOpenCodeImport(specifier)) {
       violations.push(`private OpenCode import ${JSON.stringify(specifier)} in ${location}`);
     } else if (!isInternalRelative(specifier, file, treeRoot) && !isBuiltin(specifier) &&
-      specifier !== OVA && !(allowHostTypes && typeOnly && specifier === "@opencode-ai/plugin")) {
+      specifier !== OVA && specifier !== `${OVA}/tui` && !(allowHostTypes && typeOnly && specifier === "@opencode-ai/plugin")) {
       violations.push(`unapproved module import ${JSON.stringify(specifier)} in ${location}`);
     }
   }
@@ -114,13 +114,14 @@ const sourceFiles = (await collectFiles(srcRoot)).filter((file) => extname(file)
 for (const file of sourceFiles) {
   const source = await readFile(file, "utf8");
 
+  const sourcePath = relative(root, file).replaceAll("\\", "/");
   for (const [description, pattern] of forbiddenSourcePatterns) {
+    if (description === "FOA runtime config.json" && sourcePath === "src/config/preset-selection.ts") continue;
     if (pattern.test(source)) {
       violations.push(`${description} exists in ${relative(root, file)}`);
     }
   }
 
-  const sourcePath = relative(root, file).replaceAll("\\", "/");
   if (sourcePath !== "src/config/preset.ts") {
     if (/XDG_CONFIG_HOME/.test(source)) {
       violations.push(`XDG config path resolution exists outside src/config/preset.ts in ${sourcePath}`);
