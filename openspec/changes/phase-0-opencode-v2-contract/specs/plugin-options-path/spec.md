@@ -66,7 +66,7 @@ FOA MUST validate plugin options as before, then select the preset from a valid 
 - **THEN** activation fails closed without selecting `default` or rewriting the saved choice
 
 ### Requirement: V2 Preset Command Saves A Next-Startup Selection
-FOA V2 MUST provide a native TUI `/preset` command through the verified public OVA TUI and server RPC boundaries. Without an argument it MUST show eligible preset names, the currently active preset and the saved next-startup selection; with a preset name it MUST select that candidate directly. Candidate names MUST be actual direct-child ordinary directories under the existing presets root; traversal, symlinks/junctions and invalid names MUST NOT be selectable or accepted. The server MUST resolve the root itself, validate the candidate through the same hierarchy, order, prompt, Agent and permission planning rules as startup for the target generation, and reject invalid input before saving. Preflight MUST be read-only, including order reconciliation planning, and MUST NOT mutate native Agent registrations, run inference, or treat the current FOA registry as a new-generation collision oracle. Fresh host registration checks MUST still run on startup. Cancellation MUST leave files and active state unchanged. V1 MUST retain its existing entrypoint and MUST NOT be claimed to offer a native TUI command without verified host capability.
+FOA V2 MUST provide a native TUI `/preset` command through the verified public OVA TUI and server RPC boundaries. Without an argument it MUST show eligible preset names, the currently active preset and the saved next-startup selection; with a preset name it MUST select that candidate directly. FOA MUST compare the non-empty argument delivered by the host and the dialog selection to candidate names exactly, without trimming, case folding, or falling back to another name. Only an absent or empty argument delivered by the host MUST open the dialog; names that the host cannot deliver verbatim MUST remain selectable through the dialog. Candidate names MUST be actual direct-child ordinary directories under the existing presets root; traversal, symlinks/junctions and invalid names MUST NOT be selectable or accepted. The server MUST resolve the root itself, validate the candidate through the same hierarchy, order, prompt, Agent and permission planning rules as startup for the target generation, and reject invalid input before saving. Preflight MUST be read-only, including order reconciliation planning, and MUST NOT mutate native Agent registrations, run inference, or treat the current FOA registry as a new-generation collision oracle. Fresh host registration checks MUST still run on startup. Cancellation MUST leave files and active state unchanged. V1 MUST retain its existing entrypoint and MUST NOT be claimed to offer a native TUI command without verified host capability.
 
 #### Scenario: User selects a valid different preset
 - **GIVEN** FOA is running `default` and `coding` is a valid candidate
@@ -74,6 +74,12 @@ FOA V2 MUST provide a native TUI `/preset` command through the verified public O
 - **THEN** FOA saves the selection file without calling an LLM
 - **AND** the TUI reports that the selection applies on the next startup and requires a service restart for immediate user-directed activation
 - **AND** the active preset remains `default`
+
+#### Scenario: Names differ by leading whitespace
+- **GIVEN** ordinary eligible directories named `coding` and ` coding`
+- **WHEN** the TUI receives the exact argument ` coding` or the dialog returns that exact name
+- **THEN** FOA saves ` coding`, not `coding`
+- **AND** a non-empty argument with no exact match is rejected without opening the dialog or writing the selection file
 
 #### Scenario: Selection is cancelled or invalid
 - **GIVEN** the current selection is `default`

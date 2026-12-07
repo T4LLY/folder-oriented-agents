@@ -8,14 +8,14 @@ import { readSavedPreset, resolveStartupPreset, listPresetNames, savePresetSelec
 import { registerPresetRpc } from "../dist/opencode/preset-rpc.js";
 import tui from "../dist/tui.js";
 
-async function fixture(t) {
+async function fixture(t, presets = ["default", "coding"]) {
   const base = await mkdtemp(join(tmpdir(), "foa-preset-"));
   const previous = process.env.XDG_CONFIG_HOME;
   process.env.XDG_CONFIG_HOME = base;
   t.after(async () => { if (previous === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = previous; await rm(base, { recursive: true, force: true }); });
   const paths = getPresetPaths("default");
   const file = join(paths.foaConfigRoot, "config.json");
-  for (const preset of ["default", "coding"]) {
+  for (const preset of presets) {
     const root = getPresetPaths(preset).orchestratorRoot;
     await mkdir(join(root, "child"), { recursive: true });
     for (const [dir, files] of [[root, { "agent.md": "root", "settings.json": "{}" }], [join(root,"child"), { "agent.md": "child", "settings.json": "{}", "parent.md": "delegate", "description.md": "child" }]]) {
@@ -25,8 +25,8 @@ async function fixture(t) {
   return { paths, file };
 }
 
-async function rpcFixture(t) {
-  const f = await fixture(t);
+async function rpcFixture(t, presets) {
+  const f = await fixture(t, presets);
   let handlers, active = true;
   await registerPresetRpc({ async register(_definition, value) { handlers = value; return {}; } }, f.paths, "default", "default", () => active);
   const list = await handlers.list({});
@@ -133,4 +133,42 @@ test("native TUI boundary: cancel, direct save, location change", async t => {
   assert.equal(saves,1);
   assert.match(toasts.at(-1).message,/location changed/);
   assert.equal(list.active,"default");
+});
+
+
+test("native TUI preserves exact preset identities and never trims an argument into another preset", async t => {
+  const { handlers, file } = await rpcFixture(t, ["default", "coding", " coding"]);
+  let commands, selection, selected, dialogs = 0;
+  const writes = [], toasts = [];
+  const host = { app: { version: "2.4.4" }, location: { directory: "/a" },
+    keymap: { layer(factory) { commands = factory().commands; } },
+    ui: { slot({ render }) { render(); return () => {}; },
+      dialog: { async select(input) { dialogs++; selection = input; return selected; } },
+      toast: { show(value) { toasts.push(value); } } },
+    client: { rpc() { return { list: handlers.list, save: async input => {
+      writes.push(input.preset); return handlers.save(input);
+    } }; } } };
+  const cleanup = await tui.setup(host);
+  t.after(cleanup);
+  const command = commands[0];
+  await command.run(" coding");
+  assert.deepEqual(writes, [" coding"]);
+  assert.equal(JSON.parse(await readFile(file, "utf8")).preset, " coding");
+  const saved = await readFile(file, "utf8");
+  for (const invalid of ["coding ", "   "]) {
+    await command.run(invalid);
+    assert.equal(toasts.at(-1).variant, "error");
+    assert.equal(await readFile(file, "utf8"), saved);
+  }
+  assert.equal(dialogs, 0);
+  assert.deepEqual(writes, [" coding"]);
+  await command.run("coding");
+  assert.equal(JSON.parse(await readFile(file, "utf8")).preset, "coding");
+  selected = " coding";
+  await command.run("");
+  assert.equal(dialogs, 1);
+  assert.ok(selection.options.some(option => option.value === " coding"));
+  assert.deepEqual(writes, [" coding", "coding", " coding"]);
+  assert.equal(JSON.parse(await readFile(file, "utf8")).preset, " coding");
+  assert.equal((await handlers.list({})).active, "default");
 });

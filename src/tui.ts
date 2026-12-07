@@ -29,8 +29,9 @@ export default createOpenCodeTuiPlugin({
           const location = api.getLocation();
           const list = parseList(await api.callRpc(PRESET_RPC, "list", {}, location));
           if (!active) return;
-          let preset = input?.trim();
-          if (!preset) {
+          // Preset names are directory identities, not whitespace-normalized labels.
+          let preset = input;
+          if (preset === undefined || preset === "") {
             preset = await api.select({ title: `Active: ${list.active} | Saved: ${list.saved ?? "none"} | Next: ${list.next}`,
               current: list.next, options: list.presets.map(name => ({ title: name, value: name,
                 description: [name === list.active ? "Active" : "", name === list.next ? "Next startup" : ""].filter(Boolean).join(" · ") })) });
